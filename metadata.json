@@ -1,0 +1,6 @@
+{
+  "name": "AEGIS ONE",
+  "description": "AI-Powered Unified Digital Threat Protection Platform. One Platform. Every Digital Threat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
