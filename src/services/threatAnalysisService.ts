@@ -7,6 +7,7 @@ import type {
   ThreatReport,
   UrlDomainInfo,
 } from '@/src/types/security';
+import { securityApi, SecurityApiError } from '@/src/services/apiClient';
 
 export class AnalysisApiError extends Error {
   status: number;
@@ -21,15 +22,9 @@ export class AnalysisApiError extends Error {
 }
 
 export async function fetchHealthStatus(): Promise<HealthStatus> {
-  try {
-    const res = await fetch('/api/health');
-    if (!res.ok) {
-      return { status: 'ok', geminiConfigured: false };
-    }
-    return (await res.json()) as HealthStatus;
-  } catch {
-    return { status: 'ok', geminiConfigured: false };
-  }
+  return {
+    backendAvailable: await securityApi.checkHealth(),
+  };
 }
 
 function createId(): string {
@@ -615,35 +610,95 @@ export async function analyzeThreat(params: {
     return runDemoAnalysis(category, input);
   }
 
-  const response = await fetch('/api/analyze', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ category, input }),
-  });
+  try {
+    const apiReport =
+      category === 'message'
+        ? await securityApi.analyzeMessage(input)
+        : category === 'url'
+          ? await securityApi.analyzeUrl(input)
+          : await securityApi.analyzeCall(input);
 
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
+    return {
+      id: apiReport.reportId,
+      reportId: apiReport.reportId,
+      category,
+      inputPreview:
+        category === 'url'
+          ? 'URL indicator (redacted)'
+          : category === 'call'
+            ? 'Call transcript (redacted)'
+            : 'Message content (redacted)',
+      rawInput: '',
+      riskLevel: apiReport.riskLevel,
+      riskScore: null,
+      summary: apiReport.explanation,
+      explanation: apiReport.explanation,
+      suspiciousPhrases: [],
+      detectedIndicators: apiReport.findings.map((finding) => {
+        const severity: ThreatIndicator['severity'] =
+          finding.severity === 'HIGH'
+            ? 'high'
+            : finding.severity === 'MEDIUM'
+              ? 'medium'
+              : 'low';
+        return {
+          label: finding.indicator,
+          severity,
+          detail: finding.evidence,
+          source: finding.source,
+        };
+      }),
+      recommendedActions: apiReport.recommendations,
+      timestamp: apiReport.createdAt,
+      mode: 'live',
+      status: apiReport.status,
+      error: apiReport.error,
+      code: apiReport.code,
+      confidence: apiReport.confidence,
+      sourceStatus: apiReport.sourceStatus,
+      disclaimer: apiReport.disclaimer,
+      threatIntelligence: apiReport.threatIntelligence,
+      aiAnalysis: apiReport.aiAnalysis,
+    };
+  } catch (error) {
+    if (error instanceof SecurityApiError) {
+      throw new AnalysisApiError(error.message, error.status, error.code);
+    }
+    if (error instanceof Error) {
+      throw new AnalysisApiError(
+        'The analysis service could not complete the request.',
+        0,
+        'ANALYSIS_FAILED',
+      );
+    }
     throw new AnalysisApiError(
-      payload?.error || `Analysis failed with status ${response.status}.`,
-      response.status,
-      payload?.code
+      'The analysis service could not complete the request.',
+      0,
+      'ANALYSIS_FAILED',
     );
   }
+}
+
+export function makeHistorySafeReport(report: ThreatReport): ThreatReport {
+  const label =
+    report.category === 'url'
+      ? 'URL indicator (redacted)'
+      : report.category === 'call'
+        ? 'Call transcript (redacted)'
+        : 'Message content (redacted)';
 
   return {
-    id: createId(),
-    category,
-    inputPreview: category === 'url' ? input.trim() : makePreview(input),
-    rawInput: input.trim(),
-    riskLevel: payload.riskLevel as RiskLevel,
-    riskScore: typeof payload.riskScore === 'number' ? payload.riskScore : null,
-    summary: payload.summary,
-    explanation: payload.explanation,
-    suspiciousPhrases: payload.suspiciousPhrases ?? [],
-    detectedIndicators: payload.detectedIndicators ?? [],
-    recommendedActions: payload.recommendedActions ?? [],
-    urlDetails: payload.urlDetails,
-    timestamp: new Date().toISOString(),
-    mode: 'live',
+    ...report,
+    inputPreview: label,
+    rawInput: '',
+    suspiciousPhrases: [],
+    urlDetails: undefined,
+    detectedIndicators:
+      report.mode === 'live'
+        ? report.detectedIndicators.map((indicator) => ({
+            ...indicator,
+            detail: 'Evidence omitted from saved history; available in the active scan result.',
+          }))
+        : report.detectedIndicators,
   };
 }

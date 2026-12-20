@@ -1,15 +1,21 @@
-import { useRef, useState } from 'react';
-import { ArrowRight, BookmarkPlus, Eraser, MailWarning } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, BookmarkPlus, Eraser, LoaderCircle, MailWarning } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
+import { UnifiedSecurityReport } from '@/src/components/reports/UnifiedSecurityReport';
+import { ScannerErrorBanner } from '@/src/components/scanners/ScannerErrorBanner';
+import { ScannerLoadingState } from '@/src/components/scanners/ScannerLoadingState';
 import {
   analyzeMessageDemo,
   MESSAGE_DEMO_SAMPLES,
   type MessageDemoResult,
 } from '@/src/services/messageDemoAnalysisService';
 import { messageResultToThreatReport } from '@/src/services/demoReportAdapters';
-import type { ThreatReport } from '@/src/types/security';
+import type { AnalysisMode, ThreatReport } from '@/src/types/security';
 
 interface MessageScannerProps {
+  mode: AnalysisMode;
+  onAnalyze: (input: string) => Promise<ThreatReport>;
+  onSwitchToDemo: () => void;
   onAccountOptions?: () => void;
   onSaveReport?: (report: ThreatReport) => void;
   onScanComplete?: (report: ThreatReport) => void;
@@ -22,6 +28,9 @@ const riskTone: Record<MessageDemoResult['risk'], string> = {
 };
 
 export function MessageScanner({
+  mode,
+  onAnalyze,
+  onSwitchToDemo,
   onAccountOptions,
   onSaveReport,
   onScanComplete,
@@ -31,14 +40,26 @@ export function MessageScanner({
   const [selectedSample, setSelectedSample] = useState<string | null>(null);
   const [result, setResult] = useState<MessageDemoResult | null>(null);
   const [reportToSave, setReportToSave] = useState<ThreatReport | null>(null);
+  const [liveReport, setLiveReport] = useState<ThreatReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [customMessageNotice, setCustomMessageNotice] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    setError(null);
+    setLiveReport(null);
+    setResult(null);
+    setCustomMessageNotice(false);
+  }, [mode]);
 
   const handleSampleSelect = (sampleId: string, message: string) => {
     setText(message);
     setSelectedSample(sampleId);
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
+    setError(null);
     setCustomMessageNotice(false);
   };
 
@@ -49,6 +70,8 @@ export function MessageScanner({
     );
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
+    setError(null);
     setCustomMessageNotice(false);
   };
 
@@ -57,19 +80,46 @@ export function MessageScanner({
     setSelectedSample(null);
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
+    setError(null);
     setCustomMessageNotice(false);
     textareaRef.current?.focus();
   };
 
-  const handleAnalyze = () => {
-    if (!text.trim()) return;
+  const handleAnalyze = async () => {
+    const message = text.trim();
+    if (!message || loading) return;
 
-    const demoResult = analyzeMessageDemo(text);
-    setResult(demoResult);
-    setCustomMessageNotice(demoResult === null);
-    const report = demoResult ? messageResultToThreatReport(text.trim(), demoResult) : null;
-    setReportToSave(report);
-    if (report) onScanComplete?.(report);
+    setError(null);
+    setResult(null);
+    setLiveReport(null);
+    setReportToSave(null);
+    setCustomMessageNotice(false);
+
+    if (mode === 'demo') {
+      const demoResult = analyzeMessageDemo(message);
+      setResult(demoResult);
+      setCustomMessageNotice(demoResult === null);
+      const report = demoResult ? messageResultToThreatReport(message, demoResult) : null;
+      setReportToSave(report);
+      if (report) onScanComplete?.(report);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const report = await onAnalyze(message);
+      setLiveReport(report);
+      onScanComplete?.(report);
+    } catch (scanError) {
+      setError(
+        scanError instanceof Error
+          ? scanError.message
+          : 'The message could not be analyzed. Please try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -152,7 +202,9 @@ export function MessageScanner({
             />
             <div className="mt-2 flex flex-col gap-1 text-[11px] text-[#718096] sm:flex-row sm:items-center sm:justify-between">
               <span id="message-scanner-help">
-                This demo matches only the two supplied samples; custom text is not sent to a server.
+                {mode === 'demo'
+                  ? 'Demo mode only matches the supplied illustrative samples; custom text is not sent to a server.'
+                  : 'Live mode sends this text to the AEGIS ONE analysis backend. Do not include passwords, OTPs, or other secrets.'}
               </span>
               <output
                 id="message-scanner-counter"
@@ -178,14 +230,45 @@ export function MessageScanner({
             <button
               type="button"
               onClick={handleAnalyze}
-              disabled={!text.trim()}
+              disabled={!text.trim() || loading}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF7100] to-[#E86616] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(255,113,0,.18)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(255,113,0,.24)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7100] focus-visible:ring-offset-2"
             >
-              Analyze Message
-              <ArrowRight className="size-3.5" aria-hidden="true" />
+              {loading ? 'Analyzing…' : 'Analyze Message'}
+              {loading ? (
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              )}
             </button>
           </div>
         </section>
+
+        {error && (
+          <ScannerErrorBanner
+            message={error}
+            showDemoSwitch={mode === 'live'}
+            onSwitchToDemo={onSwitchToDemo}
+          />
+        )}
+
+        {loading && (
+          <ScannerLoadingState
+            title="Analyzing message content"
+            subtitle="Checking for phishing, impersonation, suspicious links, urgency, and social engineering indicators..."
+          />
+        )}
+
+        {!loading && liveReport && (
+          <UnifiedSecurityReport
+            report={liveReport}
+            onSaveReport={(report) => {
+              if (onSaveReport) onSaveReport(report);
+              else onAccountOptions?.();
+            }}
+            onScanAgain={() => setLiveReport(null)}
+            scanAgainLabel="Analyze Another Message"
+          />
+        )}
 
         {customMessageNotice && (
           <section
@@ -196,7 +279,7 @@ export function MessageScanner({
               CUSTOM MESSAGE · NO DEMO FINDINGS
             </p>
             <p className="mt-2 text-sm leading-6 text-white/80">
-              Live analysis will be available after backend integration.
+              Switch to Live mode to submit this message to the analysis backend.
             </p>
           </section>
         )}
@@ -300,7 +383,9 @@ export function MessageScanner({
         )}
 
         <p className="text-center text-[10px] leading-5 text-white/35">
-          Demo sample matching runs locally in your browser. Custom messages are not analyzed.
+          {mode === 'demo'
+            ? 'Demo sample matching runs locally in your browser. Custom messages are not analyzed.'
+            : 'Live analysis is AI-generated and is not independently verified threat intelligence.'}
         </p>
       </main>
     </div>

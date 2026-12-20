@@ -4,9 +4,14 @@ import { Input } from '@/components/ui/input';
 import { analyzeUrlDemo, URL_DEMO_SAMPLES, type UrlDemoResult } from '@/src/services/urlDemoAnalysisService';
 import { validateUrlInput } from '@/src/utils/formatters';
 import { urlResultToThreatReport } from '@/src/services/demoReportAdapters';
-import type { ThreatReport } from '@/src/types/security';
+import { UnifiedSecurityReport } from '@/src/components/reports/UnifiedSecurityReport';
+import { ScannerErrorBanner } from '@/src/components/scanners/ScannerErrorBanner';
+import type { AnalysisMode, ThreatReport } from '@/src/types/security';
 
 interface UrlScannerProps {
+  mode: AnalysisMode;
+  onAnalyze: (input: string) => Promise<ThreatReport>;
+  onSwitchToDemo: () => void;
   onAccountOptions?: () => void;
   onSaveReport?: (report: ThreatReport) => void;
   onScanComplete?: (report: ThreatReport) => void;
@@ -14,6 +19,9 @@ interface UrlScannerProps {
 }
 
 export function UrlScanner({
+  mode,
+  onAnalyze,
+  onSwitchToDemo,
   onAccountOptions,
   onSaveReport,
   onScanComplete,
@@ -25,6 +33,8 @@ export function UrlScanner({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UrlDemoResult | null>(null);
   const [reportToSave, setReportToSave] = useState<ThreatReport | null>(null);
+  const [liveReport, setLiveReport] = useState<ThreatReport | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [customUrlNotice, setCustomUrlNotice] = useState(false);
   const timeoutRef = useRef<number | null>(null);
 
@@ -34,12 +44,18 @@ export function UrlScanner({
     };
   }, []);
 
+  useEffect(() => {
+    if (mode === 'demo') setApiError(null);
+  }, [mode]);
+
   const selectSample = (sampleId: string, url: string) => {
     setUrlInput(url);
     setSelectedSample(sampleId);
     setError(null);
+    setApiError(null);
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
     setCustomUrlNotice(false);
   };
 
@@ -47,8 +63,10 @@ export function UrlScanner({
     setUrlInput(value);
     setSelectedSample(URL_DEMO_SAMPLES.find((sample) => sample.url === value)?.id ?? null);
     setError(null);
+    setApiError(null);
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
     setCustomUrlNotice(false);
   };
 
@@ -56,12 +74,14 @@ export function UrlScanner({
     setUrlInput('');
     setSelectedSample(null);
     setError(null);
+    setApiError(null);
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
     setCustomUrlNotice(false);
   };
 
-  const handleScan = (event: FormEvent<HTMLFormElement>) => {
+  const handleScan = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (loading) return;
 
@@ -74,9 +94,30 @@ export function UrlScanner({
     }
 
     setError(null);
+    setApiError(null);
     setResult(null);
     setReportToSave(null);
+    setLiveReport(null);
     setCustomUrlNotice(false);
+
+    if (mode === 'live') {
+      setLoading(true);
+      try {
+        const report = await onAnalyze(urlInput.trim());
+        setLiveReport(report);
+        onScanComplete?.(report);
+      } catch (scanError) {
+        setApiError(
+          scanError instanceof Error
+            ? scanError.message
+            : 'The URL could not be analyzed. Please try again.',
+        );
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     setLoading(true);
     timeoutRef.current = window.setTimeout(() => {
       const demoResult = analyzeUrlDemo(urlInput);
@@ -170,6 +211,7 @@ export function UrlScanner({
                 type="url"
                 inputMode="url"
                 autoComplete="url"
+                maxLength={2048}
                 value={urlInput}
                 onChange={(event) => handleInputChange(event.target.value)}
                 disabled={loading}
@@ -197,7 +239,9 @@ export function UrlScanner({
               </button>
             </div>
             <p id="url-input-help" className="mt-2 text-[10px] leading-4 text-[#8995A4]">
-              This demo checks local examples only. It does not open or verify the entered website.
+              {mode === 'demo'
+                ? 'This demo checks local examples only. It does not open or verify the entered website.'
+                : 'Only HTTP and HTTPS URLs are accepted. URLhaus no-match does not mean a URL is safe.'}
             </p>
             {error && (
               <p id="url-input-error" role="alert" className="mt-2 text-xs text-[#B42318]">
@@ -209,8 +253,12 @@ export function UrlScanner({
           {loading && (
             <div role="status" aria-live="polite" className="aegis-url-loading mt-4 rounded-xl border border-[#20A890]/20 bg-[#20A890]/[.035] p-3.5">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-[#142D4E]">Matching local demo example</p>
-                <span className="font-mono text-[9px] tracking-[.12em] text-[#718096]">NO LIVE LOOKUP</span>
+                <p className="text-xs font-semibold text-[#142D4E]">
+                  {mode === 'demo' ? 'Matching local demo example' : 'Checking URLhaus threat intelligence'}
+                </p>
+                <span className="font-mono text-[9px] tracking-[.12em] text-[#718096]">
+                  {mode === 'demo' ? 'NO LIVE LOOKUP' : 'INDICATOR ONLY'}
+                </span>
               </div>
               <div className="aegis-url-scan-track mt-3" aria-hidden="true">
                 <span className="aegis-url-scan-beam" />
@@ -219,13 +267,33 @@ export function UrlScanner({
           )}
         </section>
 
-        {customUrlNotice && (
+        {apiError && (
+          <ScannerErrorBanner
+            message={apiError}
+            showDemoSwitch={mode === 'live'}
+            onSwitchToDemo={onSwitchToDemo}
+          />
+        )}
+
+        {!loading && liveReport && (
+          <UnifiedSecurityReport
+            report={liveReport}
+            onSaveReport={(report) => {
+              if (onSaveReport) onSaveReport(report);
+              else onAccountOptions?.();
+            }}
+            onScanAgain={() => setLiveReport(null)}
+            scanAgainLabel="Inspect Another URL"
+          />
+        )}
+
+        {customUrlNotice && mode === 'demo' && (
           <section role="status" className="rounded-2xl border border-[#20A890]/20 bg-[#0A1B2C]/90 p-5 text-white shadow-[0_18px_50px_rgba(0,0,0,.16)]">
             <p className="font-mono text-[9px] font-semibold tracking-[.18em] text-[#8BE4D1]">
               CUSTOM URL · NOT VERIFIED
             </p>
             <p className="mt-2 text-sm leading-6 text-white/80">
-              Live verification will be available after backend integration.
+              No local demo example matched. Switch to Live mode to submit this URL to URLhaus.
             </p>
           </section>
         )}
@@ -354,7 +422,9 @@ export function UrlScanner({
         )}
 
         <p className="text-center text-[10px] leading-5 text-white/35">
-          Demo matching runs locally in your browser. Custom URLs are not verified.
+          {mode === 'demo'
+            ? 'Demo matching runs locally in your browser. Custom URLs are not verified.'
+            : 'A URLhaus no-match is not proof of safety. AI analysis is not independently verified threat intelligence.'}
         </p>
       </main>
     </div>

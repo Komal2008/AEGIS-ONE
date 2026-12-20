@@ -8,14 +8,59 @@ export type DashboardSection =
 
 export type ScanCategory = 'message' | 'url' | 'call';
 
-export type RiskLevel = 'SAFE' | 'MEDIUM' | 'HIGH' | 'UNKNOWN';
+export type RiskLevel = 'SAFE' | 'LOW' | 'MEDIUM' | 'HIGH' | 'UNKNOWN';
 
 export type AnalysisMode = 'live' | 'demo';
+
+export type SecurityScanType = 'MESSAGE' | 'URL' | 'CALL';
+export type SecurityReportStatus = 'COMPLETED' | 'FAILED';
+
+export interface SecurityApiFinding {
+  indicator: string;
+  evidence: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH';
+  source?: string;
+}
+
+export interface SecurityApiSourceStatus {
+  ai: {
+    source: 'Groq';
+    status: 'available' | 'not_configured' | 'unavailable' | 'not_run';
+  };
+  threatIntelligence:
+    | {
+        source: 'URLhaus';
+        status: 'match' | 'no_match' | 'unavailable' | 'not_configured' | 'not_run';
+      }
+    | {
+        source: 'none';
+        status: 'not_applicable';
+      };
+}
+
+export interface SecurityApiReport {
+  reportId: string;
+  scanType: SecurityScanType;
+  riskLevel: Exclude<RiskLevel, 'SAFE'>;
+  status: SecurityReportStatus;
+  explanation: string;
+  findings: SecurityApiFinding[];
+  recommendations: string[];
+  confidence?: number;
+  sourceStatus: SecurityApiSourceStatus;
+  createdAt: string;
+  error?: string;
+  code?: string;
+  disclaimer?: string;
+  threatIntelligence?: Record<string, unknown>;
+  aiAnalysis?: Record<string, unknown>;
+}
 
 export interface ThreatIndicator {
   label: string;
   severity: 'low' | 'medium' | 'high';
   detail: string;
+  source?: string;
 }
 
 export interface UrlDomainInfo {
@@ -46,6 +91,15 @@ export interface ThreatReport {
   timestamp: string;
   mode: AnalysisMode;
   isDemoRecord?: boolean;
+  reportId?: string;
+  status?: SecurityReportStatus;
+  error?: string;
+  code?: string;
+  confidence?: number;
+  sourceStatus?: SecurityApiSourceStatus;
+  disclaimer?: string;
+  threatIntelligence?: Record<string, unknown>;
+  aiAnalysis?: Record<string, unknown>;
 }
 
 export interface AppSettings {
@@ -58,6 +112,5 @@ export interface AppSettings {
 }
 
 export interface HealthStatus {
-  status: 'ok';
-  geminiConfigured: boolean;
+  backendAvailable: boolean;
 }

@@ -8,7 +8,7 @@ interface SettingsSectionProps {
   settings: AppSettings;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   effectiveMode: AnalysisMode;
-  geminiConfigured: boolean;
+  backendAvailable: boolean;
   onClearHistory: () => void;
   onRestoreDemoSamples: () => void;
 }
@@ -17,7 +17,7 @@ export function SettingsSection({
   settings,
   onUpdateSettings,
   effectiveMode,
-  geminiConfigured,
+  backendAvailable,
   onClearHistory,
   onRestoreDemoSamples,
 }: SettingsSectionProps) {
@@ -38,9 +38,9 @@ export function SettingsSection({
               Analysis Engine Mode
             </h2>
             <p className="mt-1 text-sm text-[#718096]">
-              {geminiConfigured
-                ? 'Your server is connected to the live threat analysis engine. You can optionally switch to Demo Mode for offline testing.'
-                : 'Live backend AI credentials are not configured on this server, so AEGIS ONE is transparently running in Demo Mode using local heuristic pattern inspection.'}
+              {backendAvailable
+                ? 'The scanner backend is reachable. Each live scan reports its actual provider status; backend health does not guarantee that an AI provider is available.'
+                : 'The scanner backend health check did not succeed. Live mode remains selectable and will show a clear error if the service cannot be reached.'}
             </p>
           </div>
         </div>
@@ -49,13 +49,11 @@ export function SettingsSection({
           <div>
             <p className="text-sm font-semibold text-[#142D4E]">Use Demo Mode (Simulated Scans)</p>
             <p className="mt-0.5 text-xs text-[#718096]">
-              Clearly marks every scan result as Demo Mode and avoids sending content to external
-              services.
+              Clearly marks every scan result as Demo Mode and keeps analysis in this browser.
             </p>
           </div>
           <Switch
             checked={effectiveMode === 'demo'}
-            disabled={!geminiConfigured}
             onCheckedChange={(checked) => onUpdateSettings({ preferDemoMode: checked })}
             aria-label="Toggle Demo Mode"
           />
