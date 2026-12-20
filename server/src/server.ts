@@ -2,17 +2,16 @@ import 'dotenv/config';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import cors from 'cors';
+import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
-import type { Response } from 'express';
+import type { ErrorRequestHandler, NextFunction, Request, Response } from 'express';
 import {
   APIConnectionError,
   APIConnectionTimeoutError,
   APIError,
   RateLimitError,
 } from 'groq-sdk';
-import type { ErrorRequestHandler } from 'express';
 import { disconnectPrisma, getPrismaClient } from './config/prisma.js';
 import {
   analyzeMessageWithGroq,
@@ -42,6 +41,11 @@ import type {
   SecurityScanType,
   SecuritySourceStatus,
 } from './services/securityReport.js';
+
+type CorsOriginHandler = Extract<
+  NonNullable<CorsOptions['origin']>,
+  (...parameters: never[]) => unknown
+>;
 
 const maxMessageLength = 10_000;
 const maxCallTranscriptLength = 10_000;
@@ -81,7 +85,10 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({
-    origin(origin, callback) {
+    origin(
+      origin: Parameters<CorsOriginHandler>[0],
+      callback: Parameters<CorsOriginHandler>[1],
+    ) {
       callback(null, !origin || allowedOrigins.has(origin));
     },
     methods: ['GET', 'POST'],
@@ -94,7 +101,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     limit: 20,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    handler: (_request, response) => {
+    handler: (_request: Request, response: Response) => {
       sendFailedSecurityReport(response, 429, 'URL', {
         code: 'URL_SCAN_RATE_LIMITED',
         error: 'Too many URL scans. Please try again later.',
@@ -108,7 +115,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     limit: 10,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    handler: (_request, response) => {
+    handler: (_request: Request, response: Response) => {
       sendFailedSecurityReport(response, 429, 'CALL', {
         code: 'CALL_SCAN_RATE_LIMITED',
         error: 'Too many call transcript analyses. Please try again later.',
@@ -117,7 +124,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     },
   });
 
-  app.get('/api/health', async (_request, response) => {
+  app.get('/api/health', async (_request: Request, response: Response) => {
     if (!process.env.DATABASE_URL?.trim()) {
       response.status(503).json({
         status: 'error',
@@ -143,7 +150,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.post('/api/analyze/message', async (request, response) => {
+  app.post('/api/analyze/message', async (request: Request, response: Response) => {
     const { message } = request.body ?? {};
 
     if (typeof message !== 'string' || message.trim().length === 0) {
@@ -276,7 +283,10 @@ export function createApp(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.post('/api/analyze/call', callAnalysisRateLimit, async (request, response) => {
+  app.post(
+    '/api/analyze/call',
+    callAnalysisRateLimit,
+    async (request: Request, response: Response) => {
     const submittedTranscript = isRecord(request.body)
       ? request.body.transcript
       : undefined;
@@ -408,9 +418,13 @@ export function createApp(dependencies: AppDependencies = {}) {
         aiStatus: 'unavailable',
       });
     }
-  });
+    },
+  );
 
-  app.post('/api/analyze/url', urlAnalysisRateLimit, async (request, response) => {
+  app.post(
+    '/api/analyze/url',
+    urlAnalysisRateLimit,
+    async (request: Request, response: Response) => {
     const submittedUrl = isRecord(request.body) ? request.body.url : undefined;
     let normalizedUrl: string;
     try {
@@ -583,9 +597,15 @@ export function createApp(dependencies: AppDependencies = {}) {
       aiAnalysis,
       disclaimer: urlAnalysisDisclaimer,
     });
-  });
+    },
+  );
 
-  const requestErrorHandler: ErrorRequestHandler = (error, request, response, next) => {
+  const requestErrorHandler: ErrorRequestHandler = (
+    error: unknown,
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ) => {
     if (response.headersSent) {
       next(error);
       return;
@@ -760,7 +780,7 @@ function startServer(): void {
     isShuttingDown = true;
     console.info(`Received ${signal}; closing the API server.`);
 
-    server.close((error) => {
+    server.close((error?: Error) => {
       if (error) {
         console.error('HTTP server shutdown failed.');
         process.exitCode = 1;
