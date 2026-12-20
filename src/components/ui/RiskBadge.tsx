@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, HelpCircle, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, HelpCircle, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { RiskLevel } from '@/src/types/security';
 import { formatRiskLabel } from '@/src/utils/formatters';
 import { cn } from '@/lib/utils';
@@ -19,6 +19,10 @@ const RISK_STYLES: Record<
   SAFE: {
     container: 'bg-[#20A890]/10 text-[#126E5E] border-[#20A890]/30',
     Icon: CheckCircle2,
+  },
+  LOW: {
+    container: 'bg-[#20A890]/[.07] text-[#126E5E] border-[#20A890]/25',
+    Icon: ShieldCheck,
   },
   MEDIUM: {
     container: 'bg-[#FFE65A]/45 text-[#8A4B00] border-[#D97706]/35',

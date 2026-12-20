@@ -31,6 +31,7 @@ import { RiskBadge } from '@/src/components/ui/RiskBadge';
 import { CallAnalyzer } from '@/src/components/scanners/CallAnalyzer';
 import { MessageScanner } from '@/src/components/scanners/MessageScanner';
 import { UrlScanner } from '@/src/components/scanners/UrlScanner';
+import { makeHistorySafeReport } from '@/src/services/threatAnalysisService';
 import type { SavedReportStatus, SavedThreatReport, DashboardAnchor } from '@/src/types/dashboard';
 import type { AnalysisMode, ScanCategory, ThreatReport } from '@/src/types/security';
 import { formatCategoryLabel, formatRiskLabel, formatTimestamp } from '@/src/utils/formatters';
@@ -61,6 +62,7 @@ interface DashboardPageProps {
   onSaveReport: (report: ThreatReport) => boolean;
   onUpdateReportStatus: (id: string, status: SavedReportStatus) => boolean;
   onDeleteReport: (id: string) => boolean;
+  onAnalyze: (category: ScanCategory, input: string) => Promise<ThreatReport>;
   onAnalyzeCall: (input: string) => Promise<ThreatReport>;
   onSwitchToDemo: () => void;
 }
@@ -143,6 +145,7 @@ export function DashboardPage({
   onSaveReport,
   onUpdateReportStatus,
   onDeleteReport,
+  onAnalyze,
   onAnalyzeCall,
   onSwitchToDemo,
 }: DashboardPageProps) {
@@ -252,13 +255,13 @@ export function DashboardPage({
       setActionMessage('This report is already in My Vault.');
       return true;
     }
-    const saved = onSaveReport(report);
+    const saved = onSaveReport(makeHistorySafeReport(report));
     setActionMessage(saved ? 'Report saved to this session’s My Vault.' : null);
     return saved;
   };
 
   const recordScan = (report: ThreatReport) => {
-    const stored = onRecordScan(report);
+    const stored = onRecordScan(makeHistorySafeReport(report));
     if (!stored) setActionMessage('The scan completed, but could not be stored in this session.');
     return stored;
   };
@@ -640,6 +643,9 @@ export function DashboardPage({
           {activeScanner === 'message' && (
             <MessageScanner
               embedded
+              mode={mode}
+              onAnalyze={(input) => onAnalyze('message', input)}
+              onSwitchToDemo={onSwitchToDemo}
               onSaveReport={saveReport}
               onScanComplete={recordScan}
             />
@@ -647,6 +653,9 @@ export function DashboardPage({
           {activeScanner === 'url' && (
             <UrlScanner
               embedded
+              mode={mode}
+              onAnalyze={(input) => onAnalyze('url', input)}
+              onSwitchToDemo={onSwitchToDemo}
               onSaveReport={saveReport}
               onScanComplete={recordScan}
             />

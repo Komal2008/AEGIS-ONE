@@ -9,6 +9,7 @@ import {
   HelpCircle,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/src/components/ui/RiskBadge';
@@ -23,7 +24,7 @@ import { cn } from '@/lib/utils';
 interface UnifiedSecurityReportProps {
   report: ThreatReport;
   onScanAgain: () => void;
-  onSaveReport: (report: ThreatReport) => void;
+  onSaveReport?: (report: ThreatReport) => void;
   scanAgainLabel?: string;
 }
 
@@ -45,6 +46,14 @@ const REPORT_THEME: Record<
     scoreColor: 'text-[#126E5E]',
     Icon: CheckCircle2,
     headline: 'No Threat Indicators Detected',
+  },
+  LOW: {
+    wrapper: 'border-[#20A890]/25 bg-white',
+    headerBg: 'bg-[#20A890]/[0.035] border-b border-[#20A890]/15',
+    iconBg: 'bg-[#20A890]/10 text-[#126E5E]',
+    scoreColor: 'text-[#126E5E]',
+    Icon: ShieldCheck,
+    headline: 'Low Risk Indicators',
   },
   MEDIUM: {
     wrapper: 'border-[#D97706]/35 bg-white',
@@ -159,13 +168,24 @@ export function UnifiedSecurityReport({
                 <span className="tabular-nums">{formatTimestamp(report.timestamp)}</span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  {report.mode === 'live' ? 'Live AI Analysis' : 'Demo Mode (Simulated)'}
+                  {report.mode === 'live' ? 'Live backend analysis' : 'Demo Mode (Simulated)'}
                 </span>
+                {report.status && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{report.status === 'COMPLETED' ? 'Completed' : 'Failed'}</span>
+                  </>
+                )}
               </div>
               <h3 className="mt-1 font-heading text-lg font-bold text-[#142D4E] sm:text-xl">
                 {theme.headline}
               </h3>
               <p className="mt-1 text-sm text-[#263449]">{report.summary}</p>
+              {report.reportId && (
+                <p className="mt-2 break-all font-mono text-[10px] text-[#718096]">
+                  Report ID: {report.reportId}
+                </p>
+              )}
             </div>
           </div>
 
@@ -185,6 +205,20 @@ export function UnifiedSecurityReport({
 
       {/* Report Body */}
       <div className="divide-y divide-[#E9E7DC] px-5 sm:px-6">
+        {report.error && (
+          <section role="alert" className="py-5">
+            <p className="font-heading text-sm font-bold text-[#B42318]">
+              Analysis could not be completed
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-[#263449]">{report.error}</p>
+            {report.code && (
+              <p className="mt-1 font-mono text-xs text-[#718096]">
+                Error code: {report.code}
+              </p>
+            )}
+          </section>
+        )}
+
         {/* Explanation */}
         <section className="py-5">
           <h4 className="font-heading text-sm font-bold text-[#142D4E]">
@@ -192,6 +226,87 @@ export function UnifiedSecurityReport({
           </h4>
           <p className="mt-2 text-sm leading-relaxed text-[#263449]">{report.explanation}</p>
         </section>
+
+        {report.sourceStatus && (
+          <section className="py-5">
+            <h4 className="font-heading text-sm font-bold text-[#142D4E]">
+              Analysis Sources
+            </h4>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-[#E9E7DC] bg-[#FFFDF5]/70 p-3">
+                <dt className="text-xs font-semibold text-[#142D4E]">
+                  {report.sourceStatus.ai.source}
+                </dt>
+                <dd className="mt-1 text-xs capitalize text-[#718096]">
+                  {report.sourceStatus.ai.status.replaceAll('_', ' ')}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-[#E9E7DC] bg-[#FFFDF5]/70 p-3">
+                <dt className="text-xs font-semibold text-[#142D4E]">
+                  {report.sourceStatus.threatIntelligence.source}
+                </dt>
+                <dd className="mt-1 text-xs capitalize text-[#718096]">
+                  {report.sourceStatus.threatIntelligence.status.replaceAll('_', ' ')}
+                </dd>
+              </div>
+              {report.threatIntelligence &&
+                report.sourceStatus.threatIntelligence.source === 'URLhaus' &&
+                typeof report.threatIntelligence.lookupStatus === 'string' && (
+                  <div className="rounded-xl border border-[#E9E7DC] bg-[#FFFDF5]/70 p-3">
+                    <dt className="text-xs font-semibold text-[#142D4E]">URLhaus lookup</dt>
+                    <dd className="mt-1 text-xs capitalize text-[#718096]">
+                      {report.threatIntelligence.lookupStatus.replaceAll('_', ' ')}
+                    </dd>
+                    {typeof report.threatIntelligence.threat === 'string' && (
+                      <dd className="mt-1 text-xs text-[#718096]">
+                        Threat: {report.threatIntelligence.threat}
+                      </dd>
+                    )}
+                    {typeof report.threatIntelligence.entryId === 'string' && (
+                      <dd className="mt-1 font-mono text-[10px] text-[#718096]">
+                        Entry ID: {report.threatIntelligence.entryId}
+                      </dd>
+                    )}
+                  </div>
+                )}
+              {report.aiAnalysis && typeof report.aiAnalysis.status === 'string' && (
+                <div className="rounded-xl border border-[#E9E7DC] bg-[#FFFDF5]/70 p-3">
+                  <dt className="text-xs font-semibold text-[#142D4E]">AI explanation</dt>
+                  <dd className="mt-1 text-xs capitalize text-[#718096]">
+                    {report.aiAnalysis.status.replaceAll('_', ' ')}
+                  </dd>
+                </div>
+              )}
+              {report.confidence !== undefined && (
+                <div className="rounded-xl border border-[#E9E7DC] bg-[#FFFDF5]/70 p-3">
+                  <dt className="text-xs font-semibold text-[#142D4E]">Analysis confidence</dt>
+                  <dd className="mt-1 text-xs text-[#718096]">
+                    {Math.round(report.confidence * 100)}%
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {report.category === 'url' &&
+              report.sourceStatus.threatIntelligence.source === 'URLhaus' &&
+              report.sourceStatus.threatIntelligence.status === 'no_match' && (
+                <p className="mt-3 rounded-lg border border-[#D97706]/20 bg-[#FFE65A]/15 px-3 py-2 text-xs leading-relaxed text-[#75500C]">
+                  URLhaus returned no match. This does not prove that the URL is safe.
+                </p>
+              )}
+            {report.mode === 'live' && (
+              <p className="mt-3 text-xs leading-relaxed text-[#718096]">
+                AI-generated analysis is not independently verified threat intelligence.
+              </p>
+            )}
+          </section>
+        )}
+
+        {report.disclaimer && (
+          <section className="py-5">
+            <h4 className="font-heading text-sm font-bold text-[#142D4E]">Disclaimer</h4>
+            <p className="mt-2 text-xs leading-relaxed text-[#718096]">{report.disclaimer}</p>
+          </section>
+        )}
 
         {/* URL Domain Information when applicable */}
         {report.category === 'url' && report.urlDetails && (
@@ -262,7 +377,7 @@ export function UnifiedSecurityReport({
           </h4>
           {report.detectedIndicators.length === 0 ? (
             <p className="mt-2 text-sm text-[#718096]">
-              No suspicious indicators were flagged during this inspection.
+              No findings were returned. This result is not proof that the content is safe.
             </p>
           ) : (
             <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -320,18 +435,20 @@ export function UnifiedSecurityReport({
         <p className="text-xs text-[#718096]">
           {report.mode === 'demo'
             ? 'Generated in Demo Mode using local pattern heuristics.'
-            : 'Generated by AEGIS ONE threat analysis engine.'}
+            : 'Generated by the AEGIS ONE analysis service. Provider status is shown above.'}
         </p>
         <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onSaveReport(report)}
-            className="h-9 rounded-xl border-[#20A890]/30 bg-white px-3.5 text-xs font-semibold text-[#126E5E] hover:bg-[#20A890]/[.07] cursor-pointer"
-          >
-            <BookmarkPlus className="size-3.5" />
-            <span>Save Report</span>
-          </Button>
+          {onSaveReport && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onSaveReport(report)}
+              className="h-9 rounded-xl border-[#20A890]/30 bg-white px-3.5 text-xs font-semibold text-[#126E5E] hover:bg-[#20A890]/[.07] cursor-pointer"
+            >
+              <BookmarkPlus className="size-3.5" />
+              <span>Save Report</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"

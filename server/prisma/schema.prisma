@@ -1,0 +1,73 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ScanType {
+  MESSAGE
+  URL
+  CALL
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  UNKNOWN
+}
+
+enum ScanStatus {
+  COMPLETED
+  FAILED
+  PROCESSING
+}
+
+model Profile {
+  id        String       @id @default(uuid())
+  authId    String       @unique
+  email     String?      @unique
+  name      String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  scanReports ScanReport[]
+}
+
+model ScanReport {
+  id              String      @id @default(uuid())
+  userId          String?
+  scanType        ScanType
+  riskLevel       RiskLevel   @default(UNKNOWN)
+  status          ScanStatus  @default(PROCESSING)
+  explanation     String?
+  findings        Json?
+  recommendations Json?
+  inputHash       String?
+  createdAt       DateTime    @default(now())
+
+  profile          Profile?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  threatIndicators ThreatIndicator[]
+
+  @@index([userId, createdAt])
+  @@index([scanType, riskLevel])
+}
+
+model ThreatIndicator {
+  id          String     @id @default(uuid())
+  reportId    String
+  type        String
+  value       String
+  evidence    String?
+  confidence  Float?
+  createdAt   DateTime   @default(now())
+
+  report ScanReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([type, value])
+  @@index([reportId])
+}

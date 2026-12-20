@@ -29,7 +29,7 @@ export default function App() {
     settings,
     updateSettings,
     effectiveMode,
-    geminiConfigured,
+    backendAvailable,
     visibleHistory,
     notifications,
     clearAllNotifications,
@@ -146,6 +146,9 @@ export default function App() {
         onSaveReport={demoSession.saveReport}
         onUpdateReportStatus={demoSession.updateReportStatus}
         onDeleteReport={demoSession.deleteReport}
+        onAnalyze={(category, input) =>
+          runScan(category, input, { persistHistory: false })
+        }
         onAnalyzeCall={(input) => runScan('call', input, { persistHistory: false })}
         onSwitchToDemo={handleSwitchToDemo}
       />
@@ -166,7 +169,11 @@ export default function App() {
       }
     >
       {guestWorkspaceActive ? (
-        <GuestWorkspaceNavbar onBackToTools={backToSecurityTools} />
+        <GuestWorkspaceNavbar
+          mode={effectiveMode}
+          onBackToTools={backToSecurityTools}
+          onToggleMode={handleToggleDemoMode}
+        />
       ) : (
         <Header
           activeSection={activeSection}
@@ -178,7 +185,6 @@ export default function App() {
           onInspectReport={setSelectedReport}
           onClearNotifications={clearAllNotifications}
           onToggleDemoMode={handleToggleDemoMode}
-          geminiConfigured={geminiConfigured}
           onGetProtected={() => setProtectedPurpose('entry')}
         />
       )}
@@ -215,13 +221,21 @@ export default function App() {
 
         {activeSection === 'message-scanner' && (
           <MessageScanner
+            mode={effectiveMode}
+            onAnalyze={(input) => runScan('message', input)}
+            onSwitchToDemo={handleSwitchToDemo}
             onAccountOptions={openAccountOptions}
+            onSaveReport={promptToSaveReport}
           />
         )}
 
         {activeSection === 'url-scanner' && (
           <UrlScanner
+            mode={effectiveMode}
+            onAnalyze={(input) => runScan('url', input)}
+            onSwitchToDemo={handleSwitchToDemo}
             onAccountOptions={openAccountOptions}
+            onSaveReport={promptToSaveReport}
           />
         )}
 
@@ -250,7 +264,7 @@ export default function App() {
             settings={settings}
             onUpdateSettings={updateSettings}
             effectiveMode={effectiveMode}
-            geminiConfigured={geminiConfigured}
+            backendAvailable={backendAvailable}
             onClearHistory={clearHistory}
             onRestoreDemoSamples={restoreDemoSamples}
           />

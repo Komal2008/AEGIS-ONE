@@ -4,6 +4,7 @@ import {
   AnalysisApiError,
   analyzeThreat,
   fetchHealthStatus,
+  makeHistorySafeReport,
 } from '@/src/services/threatAnalysisService';
 import type {
   AnalysisMode,
@@ -60,7 +61,7 @@ export function useSecurityDashboard() {
   const [userHistory, setUserHistory] = useState<ThreatReport[]>(() =>
     loadInitialHistory(loadInitialSettings().includeSampleHistory)
   );
-  const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
+  const [backendAvailable, setBackendAvailable] = useState<boolean>(false);
   const [healthChecked, setHealthChecked] = useState<boolean>(false);
 
   const [selectedReport, setSelectedReport] = useState<ThreatReport | null>(null);
@@ -70,7 +71,7 @@ export function useSecurityDashboard() {
     let mounted = true;
     fetchHealthStatus().then((status) => {
       if (!mounted) return;
-      setGeminiConfigured(status.geminiConfigured);
+      setBackendAvailable(status.backendAvailable);
       setHealthChecked(true);
     });
     return () => {
@@ -95,11 +96,11 @@ export function useSecurityDashboard() {
   }, [userHistory]);
 
   const effectiveMode: AnalysisMode = useMemo(() => {
-    if (settings.preferDemoMode || !geminiConfigured) {
+    if (settings.preferDemoMode) {
       return 'demo';
     }
     return 'live';
-  }, [settings.preferDemoMode, geminiConfigured]);
+  }, [settings.preferDemoMode]);
 
   const visibleHistory = useMemo(() => {
     if (settings.includeSampleHistory) {
@@ -157,7 +158,7 @@ export function useSecurityDashboard() {
         mode: effectiveMode,
       });
       if (settings.autoSaveHistory && options?.persistHistory !== false) {
-        setUserHistory((prev) => [report, ...prev].slice(0, 50));
+        setUserHistory((prev) => [makeHistorySafeReport(report), ...prev].slice(0, 50));
       }
       return report;
     },
@@ -207,7 +208,7 @@ export function useSecurityDashboard() {
     settings,
     updateSettings,
     effectiveMode,
-    geminiConfigured,
+    backendAvailable,
     healthChecked,
     visibleHistory,
     stats,

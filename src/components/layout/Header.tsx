@@ -44,7 +44,6 @@ interface HeaderProps {
   onInspectReport: (report: ThreatReport) => void;
   onClearNotifications: () => void;
   onToggleDemoMode: () => void;
-  geminiConfigured: boolean;
   onGetProtected: () => void;
 }
 
@@ -102,13 +101,9 @@ export function Header({
   onInspectReport,
   onClearNotifications,
   onToggleDemoMode,
-  geminiConfigured,
   onGetProtected,
 }: HeaderProps) {
-  const handleModeClick = () => {
-    if (geminiConfigured) onToggleDemoMode();
-    else onNavigate('settings');
-  };
+  const handleModeClick = onToggleDemoMode;
 
   const [activeAnchor, setActiveAnchor] = useState<HomeAnchor | null>('home');
   const [pendingAnchor, setPendingAnchor] = useState<PageAnchor | null>(null);
@@ -307,7 +302,7 @@ export function Header({
               ) : (
                 <FlaskConical className="size-4 text-[#FFE65A]" />
               )}
-              {effectiveMode === 'live' ? 'Live AI active' : 'Demo mode active'}
+              {effectiveMode === 'live' ? 'Live analysis selected' : 'Demo mode active'}
             </button>
           </nav>
           <div className="mt-auto border-t border-white/[.08] p-5">
