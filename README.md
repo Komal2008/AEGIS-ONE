@@ -367,25 +367,160 @@ flowchart TD
 
 ## 🖥️ Product Screenshots
 
-Visual evidence is important for evaluating a hackathon project. Add actual screenshots from the deployed application in these sections.
+## 🖥️ Product Walkthrough & Screenshots
 
-| Product Area | Screenshot |
-|---|---|
-| Landing Page | `<!-- Add: docs/images/homepage.png -->` |
-| User Dashboard | `<!-- Add: docs/images/dashboard.png -->` |
-| Message & Email Scanner | `<!-- Add: docs/images/message-scanner.png -->` |
-| URL & Link Inspector | `<!-- Add: docs/images/url-scanner.png -->` |
-| Call Scam Analyzer | `<!-- Add: docs/images/call-analyzer.png -->` |
-| Security Vault | `<!-- Add: docs/images/security-vault.png -->` |
-| Threat Correlation | `<!-- Add: docs/images/threat-correlation.png -->` |
+Explore how AEGIS ONE transforms individual security checks into a unified digital threat-awareness experience.
 
-Once these images are added to the repository, display them with:
+Each section highlights a core product capability, its purpose, and the value it provides to individual users.
 
-```markdown
+---
+
+### 01. 🏠 Landing Page — Your Entry to Digital Security
+
+![AEGIS ONE Landing Page](https://github.com/user-attachments/assets/c1cceeaa-330c-405b-9542-0478c4f9974d)
+
+The landing page introduces AEGIS ONE and its mission to make digital threat awareness accessible to everyone.
+
+**What it offers:**
+- A clear introduction to the platform.
+- Access to the security-analysis experience.
+- An overview of the platform's capabilities.
+- A simple starting point for individual users.
+
+**User Value:** Users can understand the purpose of AEGIS ONE and discover its security features from one place.
+
+---
+
+### 02. 📊 User Dashboard — One Unified Security Workspace
+
 ![AEGIS ONE Dashboard](docs/images/dashboard.png)
+
+The dashboard acts as the central workspace for accessing the platform's security capabilities.
+
+**What it offers:**
+- Centralized access to the scanner modules.
+- An organized security-analysis experience.
+- Access to saved reports and related workflows.
+- A unified interface for navigating the platform.
+
+**User Value:** Users do not need to navigate separate tools for every type of suspicious digital interaction.
+
+---
+
+### 03. 💬 Message & Email Scanner — Identify Suspicious Communication
+
+![AEGIS ONE Message Scanner](docs/images/message-scanner.png)
+
+The Message & Email Scanner examines user-submitted content for potential phishing and social-engineering indicators.
+
+**What it offers:**
+- Analysis of suspicious messages and emails.
+- Identification of potentially misleading language.
+- Detection of impersonation and urgency indicators.
+- AI-assisted explanations and safety recommendations.
+
+**User Value:** Helps individuals understand why a message may be suspicious before responding or sharing sensitive information.
+
+---
+
+### 04. 🔗 URL & Link Inspector — Investigate Suspicious Links
+
+![AEGIS ONE URL Inspector](docs/images/url-scanner.png)
+
+The URL & Link Inspector helps users examine submitted links and identify potential malicious indicators.
+
+**What it offers:**
+- URL analysis.
+- Available URLhaus threat-intelligence checks.
+- Identification of suspicious domains and link indicators.
+- Risk-related findings and safety guidance.
+
+**User Value:** Helps users make more informed decisions before interacting with unfamiliar links.
+
+---
+
+### 05. 📞 Call Scam Analyzer — Understand Social-Engineering Tactics
+
+![AEGIS ONE Call Scam Analyzer](docs/images/call-analyzer.png)
+
+The Call Scam Analyzer examines user-provided call transcripts to identify possible scam-related patterns.
+
+**What it offers:**
+- Analysis of supplied conversation text.
+- Identification of artificial urgency and threatening language.
+- Highlighting of requests for sensitive information.
+- AI-assisted explanations and recommended safety actions.
+
+**User Value:** Helps individuals recognize possible manipulation tactics in suspicious conversations.
+
+*Note: This feature analyzes user-provided transcripts. It does not intercept or monitor live phone calls.*
+
+---
+
+### 06. 🔐 Security Vault — Keep Security Reports Organized
+
+![AEGIS ONE Security Vault](docs/images/security-vault.png)
+
+The Security Vault provides a centralized place to save and revisit security-analysis reports.
+
+**What it offers:**
+- Storage of relevant scanner reports.
+- Access to previously saved findings.
+- Organized security information.
+- A foundation for cross-report threat analysis.
+
+**User Value:** Users can revisit previous findings instead of treating every security check as a separate activity.
+
+---
+
+### 07. 🧠 Threat Correlation — Connect the Bigger Picture
+
+![AEGIS ONE Threat Correlation](docs/images/threat-correlation.png)
+
+Threat Correlation examines available indicators across saved reports to identify potential relationships.
+
+**What it offers:**
+- Comparison of available indicators across reports.
+- Identification of potential relationships.
+- Connected threat-analysis insights.
+- A consolidated view of related findings.
+
+**User Value:** Helps users explore possible patterns across multiple suspicious interactions rather than examining each report in isolation.
+
+*Correlation results represent potential relationships, not definitive proof of a shared threat source.*
+
+---
+
+### 🔄 Complete Product Experience
+
+```text
+       INDIVIDUAL USER
+              |
+              ▼
+       AEGIS ONE DASHBOARD
+              |
+       ┌──────┼─────────┐
+       ▼      ▼         ▼
+    MESSAGE   URL      CALL
+    SCANNER  INSPECTOR ANALYZER
+       |      |         |
+       └──────┼─────────┘
+              ▼
+       SECURITY REPORTS
+              |
+              ▼
+        SECURITY VAULT
+              |
+              ▼
+      THREAT CORRELATION
+              |
+              ▼
+       ACTIONABLE INSIGHTS
 ```
 
-**Recommended:** Use clear screenshots with readable results and consistent cropping. Do not use mockups as evidence of working functionality.
+**The AEGIS ONE experience:** Analyze suspicious interactions, understand potential risks, organize findings, and explore relationships between reports — all through one unified platform.
+
+
 
 ---
 
