@@ -12,7 +12,7 @@ interface CallAnalyzerProps {
   mode: AnalysisMode;
   onAnalyze: (input: string) => Promise<ThreatReport>;
   onSwitchToDemo: () => void;
-  onSaveReport: (report: ThreatReport) => void;
+  onSaveReport?: (report: ThreatReport) => void;
   embedded?: boolean;
 }
 

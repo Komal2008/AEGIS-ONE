@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import { afterEach, test } from 'node:test';
 import type { Server } from 'node:http';
+import type { RequestHandler } from 'express';
 import { APIConnectionError, APIConnectionTimeoutError } from 'groq-sdk';
 import type {
   ChatCompletion,
@@ -64,12 +65,23 @@ async function startTestServer(options: {
   createGroqClient?: (apiKey: string) => GroqMessageClient;
   urlhausAuthKey?: string;
   lookupUrlhaus?: UrlhausLookupFunction;
+  authHandler?: RequestHandler;
+  allowedOrigins?: string[];
 } = {}): Promise<string> {
   const app = createApp({
     getGroqConfig: () => ({ apiKey: options.apiKey, model: options.model }),
     createGroqClient: options.createGroqClient,
     getUrlhausAuthKey: () => options.urlhausAuthKey,
     lookupUrlhaus: options.lookupUrlhaus,
+    authHandler:
+      options.authHandler ??
+      ((_request, response) => {
+        response.status(503).json({
+          code: 'AUTH_TEST_HANDLER_NOT_CONFIGURED',
+          error: 'Authentication handler is not configured in this test.',
+        });
+      }),
+    allowedOrigins: options.allowedOrigins,
   });
   const server = app.listen(0, '127.0.0.1');
   activeServers.push(server);
@@ -141,6 +153,32 @@ function assertSecurityReport(
   }
 }
 
+test('personal workspace route remains registered when no auth handler is configured', async () => {
+  const baseUrl = await startTestServer();
+  const response = await fetch(`${baseUrl}/api/account/workspace`, {
+    headers: { Accept: 'application/json' },
+  });
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    code: 'AUTH_UNAVAILABLE',
+    error: 'Authentication is not configured on this server.',
+  });
+});
+
+test('security vault route remains registered when no auth handler is configured', async () => {
+  const baseUrl = await startTestServer();
+  const response = await fetch(`${baseUrl}/api/account/vault`, {
+    headers: { Accept: 'application/json' },
+  });
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    code: 'AUTH_UNAVAILABLE',
+    error: 'Authentication is not configured on this server.',
+  });
+});
+
 test('valid message returns validated Groq analysis and treats the message as untrusted data', async () => {
   let submittedParams: ChatCompletionCreateParamsNonStreaming | undefined;
   const baseUrl = await startTestServer({
@@ -176,6 +214,56 @@ test('valid message returns validated Groq analysis and treats the message as un
     JSON.parse(String(submittedParams?.messages[1]?.content)),
     { untrusted_message: message },
   );
+});
+
+test('scanner returns the analysis when authenticated report persistence fails', async () => {
+  let lookedUpAuthUserId = '';
+  let attemptedOwnerId = '';
+  const app = createApp({
+    auth: {
+      api: {
+        getSession: async () => ({ user: { id: 'verified-auth-user' } }),
+      },
+    } as never,
+    prisma: {
+      profile: {
+        findUnique: async (args: { where: { authUserId: string } }) => {
+          lookedUpAuthUserId = args.where.authUserId;
+          return { id: 'verified-profile' };
+        },
+      },
+      scanReport: {
+        create: async (args: { data: { userId: string } }) => {
+          attemptedOwnerId = args.data.userId;
+          throw new Error('database details must not reach the response');
+        },
+      },
+    } as never,
+    getGroqConfig: () => ({ apiKey: 'mock-key', model: 'mock-model' }),
+    createGroqClient: () =>
+      makeGroqClient(async () => makeCompletion(JSON.stringify(validAnalysis))),
+  });
+  const server = app.listen(0, '127.0.0.1');
+  activeServers.push(server);
+  await once(server, 'listening');
+  const address = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  const response = await fetch(`${baseUrl}/api/analyze/message`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, userId: 'untrusted-client-user' }),
+  });
+
+  assert.equal(response.status, 200);
+  const report = await response.json();
+  assert.equal(report.status, 'COMPLETED');
+  assert.equal(report.explanation, validAnalysis.explanation);
+  assert.deepEqual(report.findings, validAnalysis.findings);
+  assert.equal(report.persistenceStatus, 'failed');
+  assert.equal(lookedUpAuthUserId, 'verified-auth-user');
+  assert.equal(attemptedOwnerId, 'verified-profile');
+  assert.equal(JSON.stringify(report).includes('database details'), false);
 });
 
 test('missing Groq configuration returns AI_PROVIDER_NOT_CONFIGURED without calling the client', async () => {
@@ -890,4 +978,97 @@ test('URLhaus client posts the indicator only to its fixed API endpoint', async 
     urlStatus: 'offline',
     tags: [],
   });
+});
+
+test('Better Auth handler is mounted before JSON parsing and uses credentialed exact-origin CORS', async () => {
+  let handlerWasCalled = false;
+  let bodyWasParsedBeforeAuth = true;
+  const origin = 'http://localhost:3000';
+  const baseUrl = await startTestServer({
+    allowedOrigins: [origin],
+    authHandler: (request, response) => {
+      handlerWasCalled = true;
+      bodyWasParsedBeforeAuth = request.body !== undefined;
+      response.status(204).end();
+    },
+  });
+
+  const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email: 'person@example.test', password: 'not-a-real-password' }),
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(handlerWasCalled, true);
+  assert.equal(bodyWasParsedBeforeAuth, false);
+  assert.equal(response.headers.get('access-control-allow-origin'), origin);
+  assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+});
+
+test('authentication CORS does not allow an untrusted origin', async () => {
+  const allowedOrigin = 'http://localhost:3000';
+  const baseUrl = await startTestServer({
+    allowedOrigins: [allowedOrigin],
+    authHandler: (_request, response) => {
+      response.status(204).end();
+    },
+  });
+
+  const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { Origin: 'https://untrusted.example' },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+});
+
+test('authentication server errors are logged without request credentials', async () => {
+  const baseUrl = await startTestServer({
+    authHandler: (_request, response) => {
+      response.status(500).json({ error: 'internal failure' });
+    },
+  });
+  const messages: string[] = [];
+  const originalError = console.error;
+  console.error = (...values: unknown[]) => {
+    messages.push(JSON.stringify(values));
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: 'session=do-not-log' },
+      body: JSON.stringify({ email: 'person@example.test', password: 'do-not-log' }),
+    });
+    assert.equal(response.status, 500);
+  } finally {
+    console.error = originalError;
+  }
+
+  const output = messages.join('\n');
+  assert.match(output, /Authentication request failed/);
+  assert.match(output, /sign-in\/email/);
+  assert.doesNotMatch(output, /do-not-log|person@example\.test/);
+});
+
+test('authentication requests are rate limited', async () => {
+  const baseUrl = await startTestServer({
+    authHandler: (_request, response) => {
+      response.status(204).end();
+    },
+  });
+
+  let lastResponse: Response | undefined;
+  for (let requestNumber = 0; requestNumber < 61; requestNumber += 1) {
+    lastResponse = await fetch(`${baseUrl}/api/auth/get-session`);
+  }
+
+  assert.equal(lastResponse?.status, 429);
+  const result = await lastResponse?.json();
+  assert.equal(result.code, 'AUTH_RATE_LIMITED');
 });

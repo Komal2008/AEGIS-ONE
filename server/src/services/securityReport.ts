@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 export type SecurityScanType = 'MESSAGE' | 'URL' | 'CALL';
 export type SecurityRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'UNKNOWN';
 export type SecurityReportStatus = 'COMPLETED' | 'FAILED';
+export type ScanPersistenceStatus = 'saved' | 'failed' | 'guest';
 
 export interface SecurityFinding {
   indicator: string;
@@ -37,6 +38,7 @@ export interface SecurityReport {
   recommendations: string[];
   confidence?: number;
   sourceStatus: SecuritySourceStatus;
+  persistenceStatus?: ScanPersistenceStatus;
   createdAt: string;
 }
 
