@@ -1,190 +1,642 @@
-# 🛡️ AEGIS ONE
+
 ### One Platform. Every Digital Threat.
 
-<p align="center">
-  An AI-powered digital threat protection platform designed to help people identify, understand, and stay safe from online threats.
-</p>
+**AI-Powered Digital Threat Detection & Awareness Platform**
+
+> Identify suspicious digital interactions. Understand potential risks. Make safer decisions.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
-  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
+
+  [🌐 Live Demo](https://aegis-one-two.vercel.app/) &nbsp; • &nbsp; [💻 GitHub Repository](https://github.com/Komal2008/AEGIS-ONE)
+
 </p>
 
 ---
+---
 
-## 🌐 About AEGIS ONE
+## 🚀 Project Overview
 
-Digital threats are becoming increasingly sophisticated. Phishing messages, malicious URLs, and social engineering scams can affect anyone — not just people with technical knowledge.
+The digital world connects people, but it also exposes them to phishing messages, malicious URLs, impersonation attempts, and social-engineering scams.
 
-**AEGIS ONE** aims to bring essential digital threat detection tools together in one simple, accessible platform.
+Most individuals lack the technical knowledge and tools needed to recognize these threats confidently.
 
-Instead of navigating multiple security tools, users can analyze suspicious digital interactions and receive understandable security insights with recommended safety actions.
+**AEGIS ONE** addresses this challenge by bringing multiple digital threat-analysis capabilities into one unified platform.
 
-## 🚀 Core Features
+Users can analyze suspicious messages, inspect potentially malicious URLs, and examine call transcripts for scam indicators. The platform provides AI-assisted explanations, security recommendations, centralized report management, and cross-report threat correlation.
 
-### 1. 📧 Message & Email Scanner
-- Analyze suspicious messages and emails.
-- Identify potential phishing indicators.
-- Detect suspicious language and impersonation patterns.
-- Provide understandable security insights.
+Instead of treating every suspicious interaction as an isolated incident, AEGIS ONE aims to help individuals understand the bigger picture of their digital security.
 
-### 2. 🔗 URL Scanner
-- Analyze suspicious website links and URLs.
-- Identify potentially malicious domains.
-- Integrate threat intelligence sources.
-- Present clear risk information.
+> **Our Vision:** Make digital threat awareness accessible, understandable, and actionable for everyone.
 
-### 3. 📞 Call Scam Analyzer
-- Analyze user-provided call transcripts.
-- Identify social engineering indicators.
-- Detect artificial urgency, threats, and requests for sensitive information.
-- Highlight potential scam patterns.
+---
 
-*Note: Call analysis is based on user-provided transcripts. AEGIS ONE does not intercept live phone calls.*
+## 🌍 The Problem We Are Solving
 
-## ✨ Unified Security Reports
+Digital scams often exploit human trust, urgency, fear, and lack of awareness.
 
-All three scanners are designed to provide a consistent security report containing:
+| Common Digital Threat | Challenge for Individuals | AEGIS ONE's Approach |
+|---|---|---|
+| Phishing Messages | Recognizing suspicious language is difficult. | Message and Email Scanner |
+| Malicious URLs | Users may not identify suspicious destinations. | URL and Link Inspector |
+| Call-Based Scams | Social-engineering tactics can be difficult to recognize. | Call Scam Analyzer |
+| Scattered Security Findings | Analysis results are difficult to organize. | Unified Security Reports |
+| Repeated or Related Threat Indicators | Connections between separate incidents can be overlooked. | Threat Correlation |
 
-- Risk classification
-- Detected suspicious indicators
-- AI-generated explanations
-- Recommended safety actions
-- Scan timestamp
+### Why Does This Matter?
 
-## 🎯 Project Goals
+A suspicious message, link, or call may appear harmless when examined individually. Understanding its warning signs can help an individual make a safer decision.
 
-- Make digital security easier for non-technical users.
-- Bring multiple threat analysis tools into one platform.
-- Provide clear and actionable security insights.
-- Encourage safer digital habits.
-- Build a scalable and user-friendly security solution.
+AEGIS ONE aims to simplify that process through one accessible security workspace.
 
-## 🛠️ Technology Stack
+---
 
-| Technology | Purpose |
-|---|---|
-| React | Frontend development |
-| TypeScript | Type-safe development |
-| Vite | Development and build tooling |
-| Tailwind CSS | UI styling |
-| Node.js & Express | Backend API (planned) |
-| Fireworks AI | AI-powered analysis (planned) |
-| Supabase | Database and authentication (planned) |
-| URLhaus / Google Safe Browsing | Threat intelligence integrations (planned) |
+## 💡 Our Solution
 
-*Technology integrations and planned components will be updated as development progresses.*
+AEGIS ONE combines three complementary scanner experiences with a centralized security-reporting workflow.
 
-## 🏗️ Project Structure
+<details>
+<summary><strong>Explore the platform's core capabilities</strong></summary>
+
+| Module | What It Does | User Benefit |
+|---|---|---|
+| Message & Email Scanner | Examines message content for suspicious language and phishing indicators. | Understand potentially deceptive messages. |
+| URL & Link Inspector | Analyzes submitted URLs and available threat-intelligence information. | Investigate suspicious links. |
+| Call Scam Analyzer | Examines user-provided call transcripts for social-engineering patterns. | Recognize possible scam tactics. |
+| Security Vault | Saves and organizes security reports. | Revisit previous findings. |
+| Threat Correlation | Examines potential relationships between saved reports. | Explore patterns across separate incidents. |
+| Unified Dashboard | Brings security workflows together. | Manage analysis in one place. |
+
+</details>
+
+---
+# 🛡️ AEGIS ONE
+
+
+## 🚀 Protecting Individuals in an Increasingly Digital World
+
+Digital threats don't always look dangerous. A phishing message, a suspicious link, or a convincing scam call can put anyone at risk.
+
+**AEGIS ONE** brings multiple digital security analysis capabilities into one unified workspace.
+
+With three intelligent scanners, AI-assisted explanations, a centralized Security Vault, and Threat Correlation, AEGIS ONE helps individuals recognize warning signs and make more informed decisions online.
+
+### ⚡ One Platform. Three Scanners. Connected Security Insights.
+
+| 💬 Message Scanner | 🔗 URL Inspector | 📞 Call Scam Analyzer |
+|:---:|:---:|:---:|
+| Analyze suspicious messages | Inspect suspicious links | Analyze call transcripts |
+
+**Beyond Detection:** Save reports, review findings, and explore potential relationships between threats through the Security Vault and Threat Correlation.
+
+## ✨ Key Features
+
+### 01 — Message & Email Scanner
+
+<details>
+<summary><strong>View feature details</strong></summary>
+
+- Analyzes suspicious messages and emails.
+- Identifies potentially misleading or suspicious language.
+- Highlights impersonation and urgency indicators.
+- Provides AI-assisted explanations.
+- Suggests practical safety actions.
+
+</details>
+
+### 02 — URL & Link Inspector
+
+<details>
+<summary><strong>View feature details</strong></summary>
+
+- Accepts URLs for security analysis.
+- Identifies suspicious domains and link indicators.
+- Uses available URLhaus threat-intelligence information.
+- Presents findings and safety recommendations.
+
+</details>
+
+### 03 — Call Scam Analyzer
+
+<details>
+<summary><strong>View feature details</strong></summary>
+
+- Analyzes user-provided call transcripts.
+- Highlights artificial urgency and threatening language.
+- Identifies requests for sensitive information.
+- Explains potential social-engineering indicators.
+- Provides recommended safety actions.
+
+**Important:** This feature analyzes supplied transcripts. It does not record, intercept, or monitor live phone calls.
+
+</details>
+
+### 04 — Security Vault
+
+- Centralized report storage.
+- Access to previously saved scanner reports.
+- Organized security findings.
+- A foundation for cross-report analysis.
+
+### 05 — Threat Correlation
+
+**The feature that connects the platform's individual scanner workflows.**
+
+Threat Correlation examines available indicators across saved reports to identify potential relationships.
 
 ```text
-AEGIS-ONE/
-├── public/
-├── src/
-│   ├── assets/
-│   ├── components/
-│   ├── pages/
-│   ├── hooks/
-│   ├── lib/
-│   ├── App.tsx
-│   └── main.tsx
-├── index.html
-├── package.json
-├── tsconfig.json
-└── vite.config.ts
+Message Report ───────┐
+                      │
+URL Report ───────────┼──► Threat Correlation
+                      │           │
+Call Report ──────────┘           ▼
+                          Compare Indicators
+                                  │
+                                  ▼
+                         Potential Relationships
+                                  │
+                                  ▼
+                          Correlation Insights
 ```
 
-*The structure may evolve as the project develops.*
+This helps users explore related warning signs instead of viewing every report in isolation.
 
-## ⚙️ Getting Started
+Correlation indicates potential relationships, not definitive attribution.
+
+---
+
+## 🔄 How AEGIS ONE Works
+
+### End-to-End User Journey
+
+```mermaid
+flowchart TD
+    A(["User Opens AEGIS ONE"]) --> B{"Choose Access"}
+    B --> C["Guest Experience"]
+    B --> D["Registered User Dashboard"]
+
+    C --> E["Choose Scanner"]
+    D --> E
+
+    E --> F{"Select Threat Type"}
+
+    F --> G["Message / Email"]
+    F --> H["Suspicious URL"]
+    F --> I["Call Transcript"]
+
+    G --> J["Backend Analysis"]
+    H --> J
+    I --> J
+
+    J --> K["AI-Assisted Analysis"]
+    H --> L["Available URLhaus Intelligence"]
+    L --> K
+
+    K --> M["Identify Risk Indicators"]
+    M --> N["Generate Security Report"]
+    N --> O["Explain Findings"]
+    O --> P["Recommend Safety Actions"]
+
+    P --> Q{"Save Report?"}
+    Q -->|Yes| R["Security Vault"]
+    Q -->|No| S(["End"])
+
+    R --> T["Threat Correlation"]
+    T --> U["Review Potential Relationships"]
+    U --> S
+
+    style A fill:#172554,color:#fff
+    style N fill:#312e81,color:#fff
+    style T fill:#164e63,color:#fff
+    style S fill:#14532d,color:#fff
+```
+
+---
+
+## 🧠 What Makes AEGIS ONE Different?
+
+Many security experiences focus on one specific category of threat.
+
+AEGIS ONE focuses on a unified user experience.
+
+| Evaluation Area | Single-Purpose Scanner | AEGIS ONE |
+|---|---|---|
+| Message Analysis | Depends on the tool | Included |
+| URL Inspection | Depends on the tool | Included |
+| Call Transcript Analysis | Depends on the tool | Included |
+| Centralized Reports | Often separate | Security Vault |
+| Cross-Report Analysis | Not always available | Threat Correlation |
+| Unified User Workspace | Varies | Included |
+
+### Our Core Differentiator
+
+**From isolated threat checks to a connected security-awareness workflow.**
+
+The combination of scanners, report management, and potential threat correlation is the central product idea behind AEGIS ONE.
+
+---
+
+## 🏗️ System Architecture
+
+The platform uses a frontend, backend, external analysis services, and persistent data storage.
+
+```mermaid
+flowchart TB
+    USER(["Individual User"])
+
+    subgraph UI["PRESENTATION LAYER"]
+        A["React + TypeScript"]
+        B["Dashboard"]
+        C["Scanner Interfaces"]
+        D["Security Reports"]
+        A --> B
+        A --> C
+        A --> D
+    end
+
+    subgraph API["APPLICATION LAYER"]
+        E["Node.js + Express"]
+        F["Message Analysis"]
+        G["URL Analysis"]
+        H["Call Transcript Analysis"]
+        I["Better Auth"]
+        E --> F
+        E --> G
+        E --> H
+        E --> I
+    end
+
+    subgraph AI["INTELLIGENCE LAYER"]
+        J["Groq AI"]
+        K["URLhaus"]
+    end
+
+    subgraph STORAGE["DATA LAYER"]
+        L["Prisma ORM"]
+        M[("PostgreSQL / Neon")]
+        N["Security Vault"]
+        O["Threat Correlation"]
+        L --> M
+        M --> N
+        N --> O
+    end
+
+    USER --> A
+    B --> E
+    C --> E
+    D --> E
+    F --> J
+    G --> J
+    G --> K
+    H --> J
+    E --> L
+    O --> D
+```
+
+*The diagram represents the application's intended component relationships. Production authentication and backend connectivity must be verified independently.*
+
+---
+
+## ⚙️ Technology Stack
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| Frontend | React | Interactive user interface |
+| Language | TypeScript | Type-safe application development |
+| Build Tool | Vite | Frontend development and production builds |
+| Styling | Tailwind CSS | Responsive interface styling |
+| Backend | Node.js | Server-side application runtime |
+| API Framework | Express.js | Backend API development |
+| Database | PostgreSQL / Neon | Persistent data storage |
+| ORM | Prisma | Database access and schema management |
+| Authentication | Better Auth | Authentication workflows |
+| AI | Groq AI | AI-assisted analysis |
+| Threat Intelligence | URLhaus | URL-related threat intelligence |
+| Deployment | Vercel | Frontend hosting |
+| Version Control | Git & GitHub | Source management and collaboration |
+
+---
+
+## 🔬 Technical Workflow
+
+### Scanner Analysis Pipeline
+
+```mermaid
+flowchart TD
+    A["User Input"] --> B["Frontend Validation"]
+    B --> C["Backend API"]
+    C --> D{"Scanner Type"}
+
+    D --> E["Message Analysis"]
+    D --> F["URL Analysis"]
+    D --> G["Transcript Analysis"]
+
+    E --> H["Groq AI Analysis"]
+    F --> I["URLhaus Lookup"]
+    F --> H
+    G --> H
+
+    H --> J["Analysis Findings"]
+    I --> J
+
+    J --> K["Risk Indicators"]
+    K --> L["Security Report"]
+    L --> M["Safety Recommendations"]
+    M --> N["Vault - If Saved"]
+```
+
+### Report Correlation Workflow
+
+```mermaid
+flowchart TD
+    A["Saved Reports"] --> B["Retrieve Available Indicators"]
+    B --> C["Normalize and Compare Indicators"]
+    C --> D{"Potential Match?"}
+
+    D -->|Yes| E["Identify Related Findings"]
+    D -->|No| F["Keep Reports Separate"]
+
+    E --> G["Create Correlation Insights"]
+    F --> H["Retain Individual Findings"]
+
+    G --> I["Display to User"]
+    H --> I
+    I --> J["User Reviews Results"]
+```
+
+---
+
+## 🖥️ Product Screenshots
+
+Visual evidence is important for evaluating a hackathon project. Add actual screenshots from the deployed application in these sections.
+
+| Product Area | Screenshot |
+|---|---|
+| Landing Page | `<!-- Add: docs/images/homepage.png -->` |
+| User Dashboard | `<!-- Add: docs/images/dashboard.png -->` |
+| Message & Email Scanner | `<!-- Add: docs/images/message-scanner.png -->` |
+| URL & Link Inspector | `<!-- Add: docs/images/url-scanner.png -->` |
+| Call Scam Analyzer | `<!-- Add: docs/images/call-analyzer.png -->` |
+| Security Vault | `<!-- Add: docs/images/security-vault.png -->` |
+| Threat Correlation | `<!-- Add: docs/images/threat-correlation.png -->` |
+
+Once these images are added to the repository, display them with:
+
+```markdown
+![AEGIS ONE Dashboard](docs/images/dashboard.png)
+```
+
+**Recommended:** Use clear screenshots with readable results and consistent cropping. Do not use mockups as evidence of working functionality.
+
+---
+
+## 📊 Project Validation
+
+The following checks were successfully completed during the latest validation run.
+
+| Test / Validation | Result |
+|---|---|
+| Frontend Production Build | ✅ Passed |
+| Backend TypeScript Build | ✅ Passed |
+| Automated Test Suite | ✅ 54 Tests Passed |
+| Failed Tests | 0 |
+
+### Validation Commands
+
+```bash
+npm run build
+```
+
+```bash
+cd server
+npm run build
+```
+
+```bash
+npm test
+```
+
+These results represent the recorded development validation. They do not guarantee that all external services or production workflows are operational.
+
+---
+
+## 🔐 Security, Privacy & Responsible AI
+
+Security tools must communicate their limitations honestly.
+
+AEGIS ONE follows these important principles:
+
+- Server-side credentials should never be exposed in frontend code.
+- User-submitted information should be handled responsibly.
+- AI-generated findings should not be represented as guaranteed facts.
+- Demonstration data should be distinguished from actual threat-intelligence results.
+- Absence of a warning must never be presented as proof that a message or URL is safe.
+- Correlation findings must be treated as potential relationships, not confirmed attribution.
+
+### Current Limitations
+
+| Area | Current Limitation |
+|---|---|
+| Call Analysis | Requires user-provided transcripts; no live call interception. |
+| AI Analysis | AI-generated findings may be incomplete or inaccurate. |
+| URL Intelligence | Depends on available threat-intelligence coverage. |
+| Threat Correlation | Identifies potential relationships, not definitive connections. |
+| Production Accounts | Backend deployment and registered-account authentication require further verification. |
+
+---
+
+## 🚀 Roadmap
+
+```mermaid
+flowchart LR
+    A["Project Concept"] --> B["Frontend Development"]
+    B --> C["Scanner Workflows"]
+    C --> D["Backend & AI Integration"]
+    D --> E["Vault & Correlation"]
+    E --> F["Testing & Validation"]
+    F --> G["Production Verification"]
+    G --> H["User Testing"]
+```
+
+| Priority | Planned Improvement |
+|---|---|
+| High | Complete and verify production backend deployment. |
+| High | Verify registered-account authentication. |
+| High | Conduct structured testing with individual users. |
+| Medium | Expand threat-intelligence integrations. |
+| Medium | Improve report export and sharing. |
+| Medium | Improve frontend bundle performance. |
+| Future | Enhance analysis explainability and correlation. |
+
+---
+
+## 🎯 Expected Impact
+
+AEGIS ONE is designed to create value in three ways:
+
+| Impact Area | Intended Outcome |
+|---|---|
+| Awareness | Help individuals recognize potential digital threats. |
+| Understanding | Explain why suspicious interactions may be risky. |
+| Action | Provide practical recommendations and organized findings. |
+
+We have not yet conducted a structured user study or measured real-world reductions in scam exposure. These are important next steps for validating the platform's impact.
+
+---
+
+## 🎥 Demo & Live Application
+
+**Live Application:**  
+https://aegis-one-two.vercel.app/
+
+**Source Code:**  
+https://github.com/Komal2008/AEGIS-ONE
+
+**Demo Video:** Coming soon.
+
+### Suggested Demo Sequence
+
+1. Introduce the digital security problem.
+2. Demonstrate the main dashboard.
+3. Run a message analysis.
+4. Inspect a suspicious URL.
+5. Analyze a user-provided call transcript.
+6. Show saved reports in the Security Vault.
+7. Demonstrate Threat Correlation.
+
+---
+
+## 🛠️ Installation & Setup
 
 ### Prerequisites
 
-- Node.js
-- npm
+- Node.js and npm
 - Git
+- PostgreSQL database
+- Required backend integration credentials
 
-### Installation
-
-1. Clone the repository:
-
-```bash
-git clone https://github.com/YOUR_USERNAME/AEGIS-ONE.git
-```
-
-2. Navigate to the project directory:
+### Clone the Repository
 
 ```bash
+git clone https://github.com/Komal2008/AEGIS-ONE.git
 cd AEGIS-ONE
 ```
 
-3. Install dependencies:
+### Install Frontend Dependencies
 
 ```bash
 npm install
 ```
 
-4. Start the development server:
+### Configure Frontend Environment
+
+Create a root `.env` file:
+
+```env
+VITE_API_BASE_URL=http://localhost:4000
+```
+
+### Run Frontend
 
 ```bash
 npm run dev
 ```
 
-5. Open the local URL displayed in your terminal.
+### Configure Backend
 
-### Scanner API Configuration
+```bash
+cd server
+npm install
+```
 
-The browser scanners call the Express API using `VITE_API_BASE_URL`. Set it to the backend origin before building or deploying the frontend (for example, `http://localhost:4000` locally or the deployed API origin in production). If omitted, development defaults to `http://localhost:4000` and production uses the frontend's origin. This variable is public browser configuration; never put Groq or URLhaus credentials in it.
+Configure the backend using the environment variables and instructions defined by the server implementation.
 
-### Authentication Backend Configuration
+Typical configuration categories include:
 
-Authentication is served from `/api/auth` and requires server-only `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` values. Configure Google and GitHub OAuth with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET`; their provider callback URLs are `${BETTER_AUTH_URL}/api/auth/callback/google` and `${BETTER_AUTH_URL}/api/auth/callback/github`. Email delivery uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` (Gmail SMTP supports ports 465 and 587). Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact frontend origins. Never expose these credentials in frontend configuration.
+- Database connection.
+- Better Auth secret and application URL.
+- Groq API credentials.
+- Frontend origin and CORS settings.
+- URLhaus configuration, where required.
 
-The additive Better Auth Prisma migrations are drafts and have not been applied. The test-only command `npm run db:migrate:auth-test` uses `AUTH_TEST_DATABASE_URL` and refuses URLs unless they target `localhost` or `127.0.0.1` and database `aegis_auth_test`; it never reads `DATABASE_URL`. It applies all pending migrations to that test database, so use it only after separate approval. The running application always requires `DATABASE_URL`, including local development. Auth integration tests explicitly create their Prisma client using the guarded `AUTH_TEST_DATABASE_URL`; ordinary application code never falls back to that test-only target.
+Do not commit `.env` files, API keys, authentication secrets, or database credentials.
 
-Production migrations have a separate command, `npm run db:migrate:production`, which uses `prisma-production.config.ts` and `DATABASE_URL` only. It requires `NODE_ENV=production`, `NEON_PROJECT_ID`, `EXPECTED_NEON_PROJECT_ID`, `EXPECTED_NEON_HOST`, and `EXPECTED_NEON_DATABASE`; it refuses to proceed unless the project identifiers match and the URL host and database match the expected target. Neon project IDs are not encoded in standard connection URLs, so `NEON_PROJECT_ID` must be independently verified and configured. Leave these target values unset until the production Neon project, endpoint, and database have been manually confirmed. This command runs `prisma migrate deploy`; do not use `db:migrate` for production.
+### Database Migration Safety
 
-## 🔐 Security & Privacy
+Review the migration instructions in the repository before running migrations.
 
-AEGIS ONE is being designed with user privacy and responsible security practices in mind.
-
-- Sensitive API keys must remain on the backend.
-- User-submitted data should be handled securely.
-- Security results should communicate uncertainty honestly.
-- Demo results must be clearly distinguished from actual threat intelligence checks.
-- No tool should claim a URL or message is safe without sufficient verification.
-
-## 🗺️ Development Roadmap
-
-- [x] Project concept and product direction
-- [x] Initial frontend development
-- [ ] Complete responsive frontend
-- [ ] Message & Email Scanner integration
-- [ ] URL Scanner integration
-- [ ] Call Scam Analyzer integration
-- [ ] Backend API development
-- [ ] AI analysis integration
-- [ ] Security history
-- [ ] Testing and validation
-- [ ] Deployment
-
-
-## ⚠️ Disclaimer
-
-AEGIS ONE is a digital security assistance project under development. Its analysis is intended to help users identify potential threats and should not be considered a guarantee of security. Always verify suspicious requests through trusted official channels.
-
-## 👩‍💻 Author
-
-**Komal Pandey**
-
-Building AEGIS ONE with a focus on practical problem-solving, AI, and digital safety.
+- Use a dedicated test database for test migrations.
+- Verify the target database before production migration.
+- Do not apply draft authentication migrations to production without reviewing and approving them.
+- Never expose production database credentials.
 
 ---
 
-<p align="center">
-  **AEGIS ONE — One Platform. Every Digital Threat.**
-  <br/>
-  Building a safer digital experience, one scan at a time. 🛡️
-</p>
+## 📁 Repository Structure
+
+```text
+AEGIS-ONE/
+│
+├── public/
+│
+├── src/
+│   ├── components/
+│   ├── pages/
+│   ├── dashboard/
+│   ├── scanners/
+│   ├── services/
+│   ├── hooks/
+│   └── types/
+│
+├── server/
+│   ├── src/
+│   ├── prisma/
+│   └── ...
+│
+├── package.json
+├── package-lock.json
+├── vite.config.ts
+├── tsconfig.json
+└── README.md
+```
+
+This is a high-level representation. See the repository for the full current structure.
+
+---
+
+## 🤝 Contributing
+
+Contributions and suggestions are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Implement your changes.
+4. Run the relevant tests.
+5. Submit a pull request with a clear explanation.
+
+---
+
+## 👩‍💻 Project Information
+
+| Field | Details |
+|---|---|
+| Project Name | AEGIS ONE |
+| Category | AI-Assisted Digital Security |
+| Primary Users | Individual Users |
+| Core Focus | Digital Threat Awareness |
+| Frontend | React + TypeScript |
+| Backend | Node.js + Express |
+| Repository | [GitHub](https://github.com/Komal2008/AEGIS-ONE) |
+| Live Application | [AEGIS ONE](https://aegis-one-two.vercel.app/) |
+| Developer | Komal Pandey |
+
+---
+
+## ❤️ Final Message
+
+Digital security should not be complicated or inaccessible.
+
+With AEGIS ONE, we aim to bring multiple digital threat-analysis capabilities into one understandable, connected experience — helping individuals recognize warning signs, understand potential risks, and make more informed decisions online.
+
+**One Platform. Every Digital Threat.**
+
+*Built with the vision of making the digital world safer, one informed decision at a time.*
