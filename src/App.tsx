@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HomepageSection } from '@/src/components/dashboard/HomepageSection';
 import { DashboardPage } from '@/src/components/dashboard/DashboardPage';
+import { PersonalWorkspacePage } from '@/src/components/dashboard/PersonalWorkspacePage';
 import { GetProtectedModal } from '@/src/components/auth/GetProtectedModal';
 import { SecurityHistorySection } from '@/src/components/history/SecurityHistorySection';
 import { GuestWorkspaceNavbar } from '@/src/components/layout/GuestWorkspaceNavbar';
@@ -11,11 +12,28 @@ import { CallAnalyzer } from '@/src/components/scanners/CallAnalyzer';
 import { MessageScanner } from '@/src/components/scanners/MessageScanner';
 import { UrlScanner } from '@/src/components/scanners/UrlScanner';
 import { SettingsSection } from '@/src/components/settings/SettingsSection';
+import { AccountSettingsPage } from '@/src/components/settings/AccountSettingsPage';
 import { useDemoDashboardSession } from '@/src/hooks/useDemoDashboardSession';
 import { useSecurityDashboard } from '@/src/hooks/useSecurityDashboard';
+import { useAuthSession } from '@/src/hooks/useAuthSession';
+import {
+  getWorkspaceSummary,
+  resendVerificationEmail,
+  signOut as signOutAccount,
+  type WorkspaceSummary,
+} from '@/src/services/authService';
 
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const {
+    user: authUser,
+    isLoading: authLoading,
+    refresh: refreshAuthSession,
+    clear: clearAuthSession,
+  } = useAuthSession();
+  const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [protectedPurpose, setProtectedPurpose] = useState<'entry' | 'save-report' | null>(null);
   const [pendingHomeAnchor, setPendingHomeAnchor] = useState<'security-tools' | null>(null);
   const demoSession = useDemoDashboardSession();
@@ -47,10 +65,63 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (pathname !== '/dashboard' || demoSession.email) return;
-    window.history.replaceState({}, '', '/login');
-    setPathname('/login');
-  }, [demoSession.email, pathname]);
+    if (pathname === '/dashboard') {
+      const demoRoute = new URLSearchParams(window.location.search).get('mode') === 'demo';
+      if (demoRoute) {
+        if (!demoSession.email) {
+          window.history.replaceState({}, '', '/login');
+          setPathname('/login');
+        }
+        return;
+      }
+      if (authLoading) return;
+      if (!authUser) {
+        window.history.replaceState({}, '', '/login');
+        setPathname('/login');
+      }
+      return;
+    }
+
+    if (pathname === '/account' && !authLoading && !authUser) {
+      window.history.replaceState({}, '', '/login');
+      setPathname('/login');
+      return;
+    }
+
+    if (pathname === '/login' && !authLoading && authUser) {
+      window.history.replaceState({}, '', '/dashboard');
+      setPathname('/dashboard');
+    }
+  }, [authLoading, authUser, demoSession.email, pathname]);
+
+  useEffect(() => {
+    if (pathname !== '/dashboard' || !authUser) {
+      setWorkspace(null);
+      setWorkspaceError(null);
+      return;
+    }
+
+    let active = true;
+    setWorkspaceLoading(true);
+    setWorkspaceError(null);
+    getWorkspaceSummary().then(
+      (summary) => {
+        if (!active) return;
+        setWorkspace(summary);
+        setWorkspaceLoading(false);
+      },
+      (error: unknown) => {
+        if (!active) return;
+        setWorkspaceError(
+          error instanceof Error ? error.message : 'Your personal workspace is unavailable.',
+        );
+        setWorkspaceLoading(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [authUser, pathname]);
 
   useEffect(() => {
     if (!pendingHomeAnchor || pathname === '/login' || activeSection !== 'overview') return;
@@ -78,7 +149,7 @@ export default function App() {
   const startDemoAccess = (email: string) => {
     const result = demoSession.startSession(email);
     if (result.ok) {
-      window.history.pushState({}, '', '/dashboard');
+      window.history.pushState({}, '', '/dashboard?mode=demo');
       setPathname('/dashboard');
       setProtectedPurpose(null);
     }
@@ -88,6 +159,27 @@ export default function App() {
   const signOutDemoAccess = () => {
     demoSession.endSession();
     navigateHome();
+  };
+
+  const completeAccountSignIn = async () => {
+    const currentUser = await refreshAuthSession();
+    if (!currentUser) {
+      throw new Error('The server did not establish an authenticated session.');
+    }
+    window.history.pushState({}, '', '/dashboard');
+    setPathname('/dashboard');
+  };
+
+  const handleAccountSignOut = async () => {
+    await signOutAccount();
+    clearAuthSession();
+    window.history.pushState({}, '', '/login');
+    setPathname('/login');
+  };
+
+  const navigateToAccountSettings = () => {
+    window.history.pushState({}, '', '/account');
+    setPathname('/account');
   };
 
   const continueAsGuest = () => {
@@ -113,44 +205,139 @@ export default function App() {
 
   const historyRecords = visibleHistory.filter((record) => !record.isDemoRecord);
 
-  if (pathname === '/login') {
+  if (pathname === '/login' || pathname === '/reset-password') {
     return (
       <LoginPage
-        initialMode={new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'sign-in'}
+        initialMode={
+          pathname === '/reset-password'
+            ? 'reset-password'
+            : new URLSearchParams(window.location.search).get('mode') === 'register'
+              ? 'register'
+              : 'sign-in'
+        }
+        resetToken={new URLSearchParams(window.location.search).get('token') ?? undefined}
         onNavigateHome={navigateHome}
+        onAuthenticated={completeAccountSignIn}
         onDemoAccess={startDemoAccess}
       />
     );
   }
 
   if (pathname === '/dashboard') {
-    if (!demoSession.email) {
+    const demoRoute = new URLSearchParams(window.location.search).get('mode') === 'demo';
+    if (demoRoute && demoSession.email) {
       return (
-        <LoginPage
-          initialMode="sign-in"
-          onNavigateHome={navigateHome}
-          onDemoAccess={startDemoAccess}
+        <DashboardPage
+          email={demoSession.email}
+          scans={demoSession.scans}
+          savedReports={demoSession.savedReports}
+          mode={effectiveMode}
+          storageError={demoSession.storageError}
+          onSignOut={signOutDemoAccess}
+          onRecordScan={demoSession.recordScan}
+          onSaveReport={demoSession.saveReport}
+          onUpdateReportStatus={demoSession.updateReportStatus}
+          onDeleteReport={demoSession.deleteReport}
+          onAnalyze={(category, input) =>
+            runScan(category, input, { persistHistory: false })
+          }
+          onAnalyzeCall={(input) => runScan('call', input, { persistHistory: false })}
+          onSwitchToDemo={handleSwitchToDemo}
+        />
+      );
+    }
+
+    if (authLoading) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-[#071425] px-4 text-sm text-white/70">
+          Checking your secure session…
+        </main>
+      );
+    }
+
+    if (authUser) {
+      if (workspaceLoading) {
+        return (
+          <main className="flex min-h-screen items-center justify-center bg-[#071425] px-4 text-sm text-white/70">
+            Loading your personal workspace…
+          </main>
+        );
+      }
+      if (workspaceError || !workspace) {
+        return (
+          <main className="flex min-h-screen items-center justify-center bg-[#071425] px-4 text-white">
+            <section className="max-w-lg rounded-2xl border border-white/10 bg-[#0C1C30] p-6">
+              <h1 className="font-heading text-xl font-semibold">Workspace unavailable</h1>
+              <p role="alert" className="mt-2 text-sm leading-6 text-white/65">
+                {workspaceError ?? 'Your personal workspace could not be loaded.'}
+              </p>
+              <div className="mt-5 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="min-h-10 rounded-xl bg-[#FF7100] px-4 text-sm font-semibold text-white"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAccountSignOut()}
+                  className="min-h-10 rounded-xl border border-white/15 px-4 text-sm text-white/75"
+                >
+                  Sign out
+                </button>
+              </div>
+            </section>
+          </main>
+        );
+      }
+      return (
+        <PersonalWorkspacePage
+          workspace={workspace}
+          mode={effectiveMode}
+          onAnalyze={(category, input) =>
+            runScan(category, input, { persistHistory: false })
+          }
+          onAnalyzeCall={(input) =>
+            runScan('call', input, { persistHistory: false })
+          }
+          onSwitchToDemo={handleSwitchToDemo}
+          onOpenAccountSettings={navigateToAccountSettings}
+          onSignOut={() => void handleAccountSignOut()}
+          onAuthenticatedScanComplete={async () => {
+            try {
+              setWorkspace(await getWorkspaceSummary());
+            } catch {
+              console.error('Personal workspace refresh after scan failed.');
+            }
+          }}
         />
       );
     }
 
     return (
-      <DashboardPage
-        email={demoSession.email}
-        scans={demoSession.scans}
-        savedReports={demoSession.savedReports}
-        mode={effectiveMode}
-        storageError={demoSession.storageError}
-        onSignOut={signOutDemoAccess}
-        onRecordScan={demoSession.recordScan}
-        onSaveReport={demoSession.saveReport}
-        onUpdateReportStatus={demoSession.updateReportStatus}
-        onDeleteReport={demoSession.deleteReport}
-        onAnalyze={(category, input) =>
-          runScan(category, input, { persistHistory: false })
-        }
-        onAnalyzeCall={(input) => runScan('call', input, { persistHistory: false })}
-        onSwitchToDemo={handleSwitchToDemo}
+      <main className="flex min-h-screen items-center justify-center bg-[#071425] px-4 text-sm text-white/70">
+        Redirecting to sign in…
+      </main>
+    );
+  }
+
+  if (pathname === '/account') {
+    if (authLoading || !authUser) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-[#071425] px-4 text-sm text-white/70">
+          Checking your secure session…
+        </main>
+      );
+    }
+    return (
+      <AccountSettingsPage
+        user={authUser}
+        onBack={() => {
+          window.history.pushState({}, '', '/dashboard');
+          setPathname('/dashboard');
+        }}
+        onResendVerification={() => resendVerificationEmail(authUser.email)}
       />
     );
   }

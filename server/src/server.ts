@@ -2,17 +2,26 @@ import 'dotenv/config';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import type { RequestHandler } from 'express';
 import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import type { ErrorRequestHandler, NextFunction, Request, Response } from 'express';
+import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import {
   APIConnectionError,
   APIConnectionTimeoutError,
   APIError,
   RateLimitError,
 } from 'groq-sdk';
-import { disconnectPrisma, getPrismaClient } from './config/prisma.js';
+import {
+  disconnectPrisma,
+  getPrismaClient,
+  getRuntimeDatabaseUrl,
+} from './config/prisma.js';
+import type { PrismaClient } from '../generated/prisma/client.js';
+import { AuthConfigurationError, createAuth } from './config/auth.js';
+import { getTrustedOrigins } from './config/trustedOrigins.js';
 import {
   analyzeMessageWithGroq,
   createGroqMessageClient,
@@ -41,6 +50,7 @@ import type {
   SecurityScanType,
   SecuritySourceStatus,
 } from './services/securityReport.js';
+import { persistScanReport } from './services/scanReportPersistence.js';
 
 type CorsOriginHandler = Extract<
   NonNullable<CorsOptions['origin']>,
@@ -59,17 +69,45 @@ interface AppDependencies {
   createGroqClient?: (apiKey: string) => GroqMessageClient;
   getUrlhausAuthKey?: () => string | undefined;
   lookupUrlhaus?: UrlhausLookupFunction;
+  authHandler?: RequestHandler;
+  auth?: ReturnType<typeof createAuth>;
+  prisma?: PrismaClient;
+  allowedOrigins?: string[];
 }
 
 export function createApp(dependencies: AppDependencies = {}) {
   const app = express();
-  const allowedOrigins = new Set(
-    (process.env.CORS_ALLOWED_ORIGINS ??
-      (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000'))
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
-  );
+  const allowedOrigins = new Set(dependencies.allowedOrigins ?? getTrustedOrigins());
+  let auth = dependencies.auth;
+  if (!auth && !dependencies.authHandler) {
+    try {
+      auth = createAuth();
+    } catch (error) {
+      if (!(error instanceof AuthConfigurationError)) throw error;
+      console.error(`Authentication is unavailable: ${error.message}`);
+    }
+  }
+  const authHandler = dependencies.authHandler ??
+    (auth
+      ? toNodeHandler(auth)
+      : ((_request: Request, response: Response) => {
+          response.status(503).json({
+            code: 'AUTH_UNAVAILABLE',
+            error: 'Authentication is not configured on this server.',
+          });
+        }));
+  const loggedAuthHandler: RequestHandler = (request, response, next) => {
+    response.once('finish', () => {
+      if (response.statusCode >= 500) {
+        console.error('Authentication request failed.', {
+          method: request.method,
+          path: request.path,
+          status: response.statusCode,
+        });
+      }
+    });
+    authHandler(request, response, next);
+  };
   const getGroqConfig =
     dependencies.getGroqConfig ??
     (() => ({
@@ -91,9 +129,25 @@ export function createApp(dependencies: AppDependencies = {}) {
     ) {
       callback(null, !origin || allowedOrigins.has(origin));
     },
-    methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
+    credentials: true,
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
   }));
+
+  const authenticationRateLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_request: Request, response: Response) => {
+      response.status(429).json({
+        code: 'AUTH_RATE_LIMITED',
+        error: 'Too many authentication requests. Please try again later.',
+      });
+    },
+  });
+
+  app.all('/api/auth/*splat', authenticationRateLimit, loggedAuthHandler);
   app.use(express.json({ limit: '64kb' }));
 
   const urlAnalysisRateLimit = rateLimit({
@@ -125,7 +179,9 @@ export function createApp(dependencies: AppDependencies = {}) {
   });
 
   app.get('/api/health', async (_request: Request, response: Response) => {
-    if (!process.env.DATABASE_URL?.trim()) {
+    try {
+      getRuntimeDatabaseUrl();
+    } catch {
       response.status(503).json({
         status: 'error',
         database: 'unconfigured',
@@ -149,6 +205,251 @@ export function createApp(dependencies: AppDependencies = {}) {
       });
     }
   });
+
+  app.get('/api/account/workspace', async (request: Request, response: Response) => {
+    if (!auth) {
+      response.status(503).json({
+        code: 'AUTH_UNAVAILABLE',
+        error: 'Authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    let session: Awaited<ReturnType<typeof auth.api.getSession>>;
+    try {
+      session = await auth.api.getSession({
+        headers: fromNodeHeaders(request.headers),
+      });
+    } catch {
+      console.error('Account session verification failed.');
+      response.status(503).json({
+        code: 'SESSION_UNAVAILABLE',
+        error: 'Your account session could not be verified.',
+      });
+      return;
+    }
+
+    if (!session) {
+      response.status(401).json({
+        code: 'AUTHENTICATION_REQUIRED',
+        error: 'Sign in to view your personal workspace.',
+      });
+      return;
+    }
+
+    try {
+      const prisma = dependencies.prisma ?? getPrismaClient();
+      const profile = await prisma.profile.findUnique({
+        where: { authUserId: session.user.id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+          updatedAt: true,
+          authUser: { select: { emailVerified: true } },
+        },
+      });
+
+      if (!profile || !profile.authUser) {
+        response.status(404).json({
+          code: 'PROFILE_NOT_FOUND',
+          error: 'Your personal profile is not available.',
+        });
+        return;
+      }
+
+      const ownedReports = { userId: profile.id };
+      const [totalScans, highRiskScans, mediumRiskScans, lowRiskScans, recentScans] =
+        await Promise.all([
+          prisma.scanReport.count({ where: ownedReports }),
+          prisma.scanReport.count({ where: { ...ownedReports, riskLevel: 'HIGH' } }),
+          prisma.scanReport.count({ where: { ...ownedReports, riskLevel: 'MEDIUM' } }),
+          prisma.scanReport.count({ where: { ...ownedReports, riskLevel: 'LOW' } }),
+          prisma.scanReport.findMany({
+            where: ownedReports,
+            orderBy: { createdAt: 'desc' },
+            take: 10,
+            select: {
+              id: true,
+              scanType: true,
+              riskLevel: true,
+              status: true,
+              createdAt: true,
+              explanation: true,
+              findings: true,
+              recommendations: true,
+            },
+          }),
+        ]);
+
+      response.status(200).json({
+        user: {
+          id: session.user.id,
+          name: profile.name?.trim() || session.user.name,
+          email: profile.email?.trim() || session.user.email,
+          emailVerified: profile.authUser.emailVerified,
+          profileCreatedAt: profile.createdAt.toISOString(),
+          profileUpdatedAt: profile.updatedAt.toISOString(),
+        },
+        stats: { totalScans, highRiskScans, mediumRiskScans, lowRiskScans },
+        recentScans: recentScans.map((report) => ({
+          ...report,
+          createdAt: report.createdAt.toISOString(),
+          findings: normalizeWorkspaceFindings(report.findings),
+          recommendations: normalizeWorkspaceRecommendations(report.recommendations),
+        })),
+      });
+    } catch {
+      console.error('Personal workspace query failed.');
+      response.status(503).json({
+        code: 'WORKSPACE_UNAVAILABLE',
+        error: 'Your personal workspace is temporarily unavailable.',
+      });
+    }
+  });
+
+  app.get('/api/account/vault', async (request: Request, response: Response) => {
+    response.set('Cache-Control', 'private, no-store');
+
+    if (!auth) {
+      response.status(503).json({
+        code: 'AUTH_UNAVAILABLE',
+        error: 'Authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    let session: Awaited<ReturnType<typeof auth.api.getSession>>;
+    try {
+      session = await auth.api.getSession({
+        headers: fromNodeHeaders(request.headers),
+      });
+    } catch {
+      console.error('Security vault session verification failed.');
+      response.status(503).json({
+        code: 'SESSION_UNAVAILABLE',
+        error: 'Your account session could not be verified.',
+      });
+      return;
+    }
+
+    if (!session) {
+      response.status(401).json({
+        code: 'AUTHENTICATION_REQUIRED',
+        error: 'Sign in to view your security vault.',
+      });
+      return;
+    }
+
+    try {
+      const prisma = dependencies.prisma ?? getPrismaClient();
+      const profile = await prisma.profile.findUnique({
+        where: { authUserId: session.user.id },
+        select: { id: true },
+      });
+
+      if (!profile) {
+        response.status(404).json({
+          code: 'PROFILE_NOT_FOUND',
+          error: 'Your personal profile is not available.',
+        });
+        return;
+      }
+
+      const reports = await prisma.scanReport.findMany({
+        where: { userId: profile.id },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          scanType: true,
+          riskLevel: true,
+          status: true,
+          createdAt: true,
+          explanation: true,
+          findings: true,
+          recommendations: true,
+          threatIndicators: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              type: true,
+              value: true,
+              evidence: true,
+              confidence: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+
+      response.status(200).json({
+        reports: reports.map((report) => ({
+          ...report,
+          createdAt: report.createdAt.toISOString(),
+          findings: normalizeWorkspaceFindings(report.findings),
+          recommendations: normalizeWorkspaceRecommendations(report.recommendations),
+          threatIndicators: report.threatIndicators.map((indicator) => ({
+            ...indicator,
+            createdAt: indicator.createdAt.toISOString(),
+          })),
+        })),
+      });
+    } catch {
+      console.error('Security vault query failed.');
+      response.status(503).json({
+        code: 'VAULT_UNAVAILABLE',
+        error: 'Your security vault is temporarily unavailable.',
+      });
+    }
+  });
+
+  const sendAuthenticatedScanReport = async <T extends SecurityReportDraft>(
+    request: Request,
+    response: Response,
+    statusCode: number,
+    draft: T,
+  ) => {
+    const persistenceStatus = await persistScanReport(draft, {
+      getSession: async () => {
+        if (!auth) return null;
+        return auth.api.getSession({
+          headers: fromNodeHeaders(request.headers),
+        });
+      },
+      getPrisma: () => dependencies.prisma ?? getPrismaClient(),
+    });
+
+    sendSecurityReport(response, statusCode, {
+      ...draft,
+      persistenceStatus,
+    });
+  };
+
+  const sendAuthenticatedFailedReport = async (
+    request: Request,
+    response: Response,
+    statusCode: number,
+    scanType: SecurityScanType,
+    error: {
+      code: string;
+      error: string;
+      aiStatus: 'not_run' | 'not_configured' | 'unavailable';
+      threatIntelligenceStatus?:
+        | 'match'
+        | 'no_match'
+        | 'unavailable'
+        | 'not_configured'
+        | 'not_run';
+    },
+  ) => {
+    await sendAuthenticatedScanReport(
+      request,
+      response,
+      statusCode,
+      createFailedSecurityReportDraft(scanType, error),
+    );
+  };
 
   app.post('/api/analyze/message', async (request: Request, response: Response) => {
     const { message } = request.body ?? {};
@@ -191,7 +492,7 @@ export function createApp(dependencies: AppDependencies = {}) {
 
     const { apiKey, model } = getGroqConfig();
     if (!apiKey || !model) {
-      sendSecurityReport(response, 503, {
+      await sendAuthenticatedScanReport(request, response, 503, {
         scanType: 'MESSAGE',
         riskLevel: 'UNKNOWN',
         status: 'FAILED',
@@ -214,7 +515,7 @@ export function createApp(dependencies: AppDependencies = {}) {
         model,
         message,
       );
-      sendSecurityReport(response, 200, {
+      await sendAuthenticatedScanReport(request, response, 200, {
         scanType: 'MESSAGE',
         status: 'COMPLETED',
         sourceStatus: {
@@ -227,7 +528,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       });
     } catch (error) {
       if (error instanceof InvalidGroqResponseError) {
-        sendFailedSecurityReport(response, 502, 'MESSAGE', {
+        await sendAuthenticatedFailedReport(request, response, 502, 'MESSAGE', {
           code: 'AI_INVALID_RESPONSE',
           error: 'The AI provider returned an unusable analysis. Please try again.',
           aiStatus: 'unavailable',
@@ -236,7 +537,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       if (error instanceof APIConnectionTimeoutError) {
-        sendFailedSecurityReport(response, 504, 'MESSAGE', {
+        await sendAuthenticatedFailedReport(request, response, 504, 'MESSAGE', {
           code: 'AI_PROVIDER_TIMEOUT',
           error: 'The AI provider did not respond in time. Please try again.',
           aiStatus: 'unavailable',
@@ -245,7 +546,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       if (error instanceof RateLimitError || getProviderStatus(error) === 429) {
-        sendFailedSecurityReport(response, 429, 'MESSAGE', {
+        await sendAuthenticatedFailedReport(request, response, 429, 'MESSAGE', {
           code: 'AI_PROVIDER_RATE_LIMITED',
           error: 'The AI provider is temporarily rate-limiting requests. Please try again later.',
           aiStatus: 'unavailable',
@@ -257,7 +558,7 @@ export function createApp(dependencies: AppDependencies = {}) {
         error instanceof APIConnectionError ||
         (error instanceof APIError && (error.status === 503 || error.status >= 500))
       ) {
-        sendFailedSecurityReport(response, 503, 'MESSAGE', {
+        await sendAuthenticatedFailedReport(request, response, 503, 'MESSAGE', {
           code: 'AI_PROVIDER_UNAVAILABLE',
           error: 'The AI provider is temporarily unavailable. Please try again later.',
           aiStatus: 'unavailable',
@@ -266,7 +567,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       if (error instanceof APIError) {
-        sendFailedSecurityReport(response, 502, 'MESSAGE', {
+        await sendAuthenticatedFailedReport(request, response, 502, 'MESSAGE', {
           code: 'AI_PROVIDER_ERROR',
           error: 'The AI provider could not complete the analysis.',
           aiStatus: 'unavailable',
@@ -275,7 +576,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       console.error('Message analysis provider request failed.');
-      sendFailedSecurityReport(response, 502, 'MESSAGE', {
+      await sendAuthenticatedFailedReport(request, response, 502, 'MESSAGE', {
         code: 'AI_PROVIDER_ERROR',
         error: 'The AI provider could not complete the analysis.',
         aiStatus: 'unavailable',
@@ -347,7 +648,7 @@ export function createApp(dependencies: AppDependencies = {}) {
 
     const { apiKey, model } = getGroqConfig();
     if (!apiKey || !model) {
-      sendFailedSecurityReport(response, 503, 'CALL', {
+      await sendAuthenticatedFailedReport(request, response, 503, 'CALL', {
         code: 'AI_PROVIDER_NOT_CONFIGURED',
         error: 'Call analysis is unavailable because the AI provider is not configured.',
         aiStatus: 'not_configured',
@@ -361,7 +662,7 @@ export function createApp(dependencies: AppDependencies = {}) {
         model,
         submittedTranscript,
       );
-      sendSecurityReport(response, 200, {
+      await sendAuthenticatedScanReport(request, response, 200, {
         scanType: 'CALL',
         status: 'COMPLETED',
         sourceStatus: {
@@ -373,7 +674,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       });
     } catch (error) {
       if (error instanceof InvalidCallAnalysisError) {
-        sendFailedSecurityReport(response, 502, 'CALL', {
+        await sendAuthenticatedFailedReport(request, response, 502, 'CALL', {
           code: 'AI_INVALID_RESPONSE',
           error: 'The AI provider returned an unusable call analysis.',
           aiStatus: 'unavailable',
@@ -382,7 +683,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       if (error instanceof APIConnectionTimeoutError) {
-        sendFailedSecurityReport(response, 504, 'CALL', {
+        await sendAuthenticatedFailedReport(request, response, 504, 'CALL', {
           code: 'AI_PROVIDER_TIMEOUT',
           error: 'The AI provider did not respond in time. Please try again.',
           aiStatus: 'unavailable',
@@ -391,7 +692,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       if (error instanceof RateLimitError || getProviderStatus(error) === 429) {
-        sendFailedSecurityReport(response, 429, 'CALL', {
+        await sendAuthenticatedFailedReport(request, response, 429, 'CALL', {
           code: 'AI_PROVIDER_RATE_LIMITED',
           error: 'The AI provider is temporarily rate-limiting requests. Please try again later.',
           aiStatus: 'unavailable',
@@ -403,7 +704,7 @@ export function createApp(dependencies: AppDependencies = {}) {
         error instanceof APIConnectionError ||
         (error instanceof APIError && (error.status === 503 || error.status >= 500))
       ) {
-        sendFailedSecurityReport(response, 503, 'CALL', {
+        await sendAuthenticatedFailedReport(request, response, 503, 'CALL', {
           code: 'AI_PROVIDER_UNAVAILABLE',
           error: 'The AI provider is temporarily unavailable. Please try again later.',
           aiStatus: 'unavailable',
@@ -412,7 +713,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
 
       console.error('Call transcript analysis provider request failed.');
-      sendFailedSecurityReport(response, 502, 'CALL', {
+      await sendAuthenticatedFailedReport(request, response, 502, 'CALL', {
         code: 'AI_PROVIDER_ERROR',
         error: 'The AI provider could not complete the call analysis.',
         aiStatus: 'unavailable',
@@ -453,7 +754,7 @@ export function createApp(dependencies: AppDependencies = {}) {
 
     const authKey = getUrlhausAuthKey();
     if (!authKey) {
-      sendSecurityReport(response, 503, {
+      await sendAuthenticatedScanReport(request, response, 503, {
         scanType: 'URL',
         riskLevel: 'UNKNOWN',
         status: 'FAILED',
@@ -484,7 +785,7 @@ export function createApp(dependencies: AppDependencies = {}) {
         error instanceof UrlhausLookupError
           ? error.code
           : 'URLHAUS_UNAVAILABLE';
-      sendSecurityReport(response, 503, {
+      await sendAuthenticatedScanReport(request, response, 503, {
         scanType: 'URL',
         riskLevel: 'UNKNOWN',
         status: 'FAILED',
@@ -510,7 +811,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     }
 
     if (lookup.status === 'no_match') {
-      sendSecurityReport(response, 200, {
+      await sendAuthenticatedScanReport(request, response, 200, {
         scanType: 'URL',
         riskLevel: 'LOW',
         status: 'COMPLETED',
@@ -563,7 +864,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       }
     }
 
-    sendSecurityReport(response, 200, {
+    await sendAuthenticatedScanReport(request, response, 200, {
       scanType: 'URL',
       riskLevel: 'HIGH',
       status: 'COMPLETED',
@@ -703,6 +1004,27 @@ function sendFailedSecurityReport(
       | 'not_run';
   },
 ): void {
+  sendSecurityReport(
+    response,
+    statusCode,
+    createFailedSecurityReportDraft(scanType, error),
+  );
+}
+
+function createFailedSecurityReportDraft(
+  scanType: SecurityScanType,
+  error: {
+    code: string;
+    error: string;
+    aiStatus: 'not_run' | 'not_configured' | 'unavailable';
+    threatIntelligenceStatus?:
+      | 'match'
+      | 'no_match'
+      | 'unavailable'
+      | 'not_configured'
+      | 'not_run';
+  },
+): SecurityReportDraft & { code: string; error: string } {
   const threatIntelligenceStatus = error.threatIntelligenceStatus;
   const recommendations =
     scanType === 'CALL'
@@ -711,7 +1033,7 @@ function sendFailedSecurityReport(
         ? ['Do not treat this URL as safe while analysis is unavailable.']
         : ['Try the analysis again later.'];
 
-  sendSecurityReport(response, statusCode, {
+  return {
     scanType,
     riskLevel: 'UNKNOWN',
     status: 'FAILED',
@@ -730,7 +1052,7 @@ function sendFailedSecurityReport(
     },
     code: error.code,
     error: error.error,
-  });
+  };
 }
 
 function urlInputErrorMessage(code: UrlInputErrorCode): string {
@@ -750,6 +1072,54 @@ function urlInputErrorMessage(code: UrlInputErrorCode): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeWorkspaceFindings(value: unknown): Array<{
+  indicator: string;
+  evidence: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH';
+  source?: string;
+}> {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((item) => {
+    if (!isRecord(item)) return [];
+    const indicator = typeof item.indicator === 'string'
+      ? item.indicator
+      : typeof item.label === 'string'
+        ? item.label
+        : null;
+    const evidence = typeof item.evidence === 'string'
+      ? item.evidence
+      : typeof item.detail === 'string'
+        ? item.detail
+        : null;
+    const rawSeverity = typeof item.severity === 'string'
+      ? item.severity.toUpperCase()
+      : '';
+    if (
+      !indicator ||
+      !evidence ||
+      (rawSeverity !== 'LOW' && rawSeverity !== 'MEDIUM' && rawSeverity !== 'HIGH')
+    ) {
+      return [];
+    }
+
+    return [{
+      indicator,
+      evidence,
+      severity: rawSeverity,
+      ...(typeof item.source === 'string' ? { source: item.source } : {}),
+    }];
+  });
+}
+
+function normalizeWorkspaceRecommendations(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((recommendation): recommendation is string =>
+        typeof recommendation === 'string',
+      )
+    : [];
 }
 
 function getProviderStatus(error: unknown): number | undefined {

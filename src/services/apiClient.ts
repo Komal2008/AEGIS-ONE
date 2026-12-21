@@ -1,8 +1,20 @@
 import type { SecurityApiReport, SecurityScanType } from '@/src/types/security';
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
-const apiBaseUrl = (configuredApiBaseUrl ||
-  (import.meta.env.DEV ? 'http://localhost:4000' : '')).replace(/\/+$/, '');
+function getDefaultApiBaseUrl(): string {
+  if (typeof window === 'undefined') {
+    return import.meta.env.DEV ? 'http://localhost:4000' : '';
+  }
+
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return `http://${hostname}:4000`;
+  }
+
+  return import.meta.env.DEV ? 'http://localhost:4000' : '';
+}
+
+export const API_BASE_URL = (configuredApiBaseUrl || getDefaultApiBaseUrl()).replace(/\/+$/, '');
 const requestTimeoutMs = 35_000;
 
 export class SecurityApiError extends Error {
@@ -25,8 +37,9 @@ async function requestReport(
   const timeoutId = window.setTimeout(() => controller.abort(), requestTimeoutMs);
 
   try {
-    const response = await fetch(`${apiBaseUrl}${endpoint}`, {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: controller.signal,
@@ -111,6 +124,10 @@ function isSecurityApiReport(value: unknown): value is SecurityApiReport {
     typeof value.createdAt === 'string' &&
     (value.error === undefined || typeof value.error === 'string') &&
     (value.code === undefined || typeof value.code === 'string') &&
+    (value.persistenceStatus === undefined ||
+      value.persistenceStatus === 'saved' ||
+      value.persistenceStatus === 'failed' ||
+      value.persistenceStatus === 'guest') &&
     (value.disclaimer === undefined || typeof value.disclaimer === 'string') &&
     (value.threatIntelligence === undefined || isRecord(value.threatIntelligence)) &&
     (value.aiAnalysis === undefined || isRecord(value.aiAnalysis)) &&
@@ -171,7 +188,7 @@ export const securityApi = {
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 5_000);
     try {
-      const response = await fetch(`${apiBaseUrl}/api/health`, {
+      const response = await fetch(`${API_BASE_URL}/api/health`, {
         signal: controller.signal,
       });
       if (!response.ok) return false;

@@ -14,6 +14,7 @@ export type AnalysisMode = 'live' | 'demo';
 
 export type SecurityScanType = 'MESSAGE' | 'URL' | 'CALL';
 export type SecurityReportStatus = 'COMPLETED' | 'FAILED';
+export type ScanPersistenceStatus = 'saved' | 'failed' | 'guest';
 
 export interface SecurityApiFinding {
   indicator: string;
@@ -48,6 +49,7 @@ export interface SecurityApiReport {
   recommendations: string[];
   confidence?: number;
   sourceStatus: SecurityApiSourceStatus;
+  persistenceStatus?: ScanPersistenceStatus;
   createdAt: string;
   error?: string;
   code?: string;
@@ -93,6 +95,7 @@ export interface ThreatReport {
   isDemoRecord?: boolean;
   reportId?: string;
   status?: SecurityReportStatus;
+  persistenceStatus?: ScanPersistenceStatus;
   error?: string;
   code?: string;
   confidence?: number;

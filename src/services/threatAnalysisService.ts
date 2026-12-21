@@ -652,6 +652,7 @@ export async function analyzeThreat(params: {
       timestamp: apiReport.createdAt,
       mode: 'live',
       status: apiReport.status,
+      persistenceStatus: apiReport.persistenceStatus,
       error: apiReport.error,
       code: apiReport.code,
       confidence: apiReport.confidence,

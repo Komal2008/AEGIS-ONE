@@ -134,6 +134,18 @@ npm run dev
 
 5. Open the local URL displayed in your terminal.
 
+### Scanner API Configuration
+
+The browser scanners call the Express API using `VITE_API_BASE_URL`. Set it to the backend origin before building or deploying the frontend (for example, `http://localhost:4000` locally or the deployed API origin in production). If omitted, development defaults to `http://localhost:4000` and production uses the frontend's origin. This variable is public browser configuration; never put Groq or URLhaus credentials in it.
+
+### Authentication Backend Configuration
+
+Authentication is served from `/api/auth` and requires server-only `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` values. Configure Google and GitHub OAuth with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET`; their provider callback URLs are `${BETTER_AUTH_URL}/api/auth/callback/google` and `${BETTER_AUTH_URL}/api/auth/callback/github`. Email delivery uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` (Gmail SMTP supports ports 465 and 587). Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact frontend origins. Never expose these credentials in frontend configuration.
+
+The additive Better Auth Prisma migrations are drafts and have not been applied. The test-only command `npm run db:migrate:auth-test` uses `AUTH_TEST_DATABASE_URL` and refuses URLs unless they target `localhost` or `127.0.0.1` and database `aegis_auth_test`; it never reads `DATABASE_URL`. It applies all pending migrations to that test database, so use it only after separate approval. The running application always requires `DATABASE_URL`, including local development. Auth integration tests explicitly create their Prisma client using the guarded `AUTH_TEST_DATABASE_URL`; ordinary application code never falls back to that test-only target.
+
+Production migrations have a separate command, `npm run db:migrate:production`, which uses `prisma-production.config.ts` and `DATABASE_URL` only. It requires `NODE_ENV=production`, `NEON_PROJECT_ID`, `EXPECTED_NEON_PROJECT_ID`, `EXPECTED_NEON_HOST`, and `EXPECTED_NEON_DATABASE`; it refuses to proceed unless the project identifiers match and the URL host and database match the expected target. Neon project IDs are not encoded in standard connection URLs, so `NEON_PROJECT_ID` must be independently verified and configured. Leave these target values unset until the production Neon project, endpoint, and database have been manually confirmed. This command runs `prisma migrate deploy`; do not use `db:migrate` for production.
+
 ## 🔐 Security & Privacy
 
 AEGIS ONE is being designed with user privacy and responsible security practices in mind.

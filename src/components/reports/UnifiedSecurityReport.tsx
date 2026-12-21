@@ -205,6 +205,16 @@ export function UnifiedSecurityReport({
 
       {/* Report Body */}
       <div className="divide-y divide-[#E9E7DC] px-5 sm:px-6">
+        {report.persistenceStatus === 'saved' && (
+          <section role="status" className="py-3 text-sm text-[#126E5E]">
+            This report was saved to your personal security history.
+          </section>
+        )}
+        {report.persistenceStatus === 'failed' && (
+          <section role="status" className="py-3 text-sm text-[#8A4B00]">
+            The analysis is available, but this report could not be saved to your history.
+          </section>
+        )}
         {report.error && (
           <section role="alert" className="py-5">
             <p className="font-heading text-sm font-bold text-[#B42318]">

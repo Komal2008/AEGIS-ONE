@@ -30,30 +30,36 @@ const links = [
   { id: 'security-tools', label: 'Security Tools', Icon: ScanSearch },
   { id: 'threat-intelligence', label: 'Threat Intelligence', Icon: GitCompareArrows },
   { id: 'defense-assistant', label: 'Defense Assistant', Icon: ShieldCheck },
-  { id: 'vault', label: 'My Vault', Icon: Archive },
+  { id: 'vault', label: 'Security Vault', Icon: Archive },
 ] satisfies { id: DashboardAnchor; label: string; Icon: typeof LayoutDashboard }[];
 
 interface DashboardNavbarProps {
   email: string;
+  userName?: string;
+  isAuthenticated?: boolean;
   activeAnchor: DashboardAnchor;
   alertCount: number;
   theme: 'dark' | 'light';
   onNavigate: (anchor: DashboardAnchor) => void;
   onToggleTheme: () => void;
+  onAccountSettings?: () => void;
   onSignOut: () => void;
 }
 
 export function DashboardNavbar({
   email,
+  userName,
+  isAuthenticated = false,
   activeAnchor,
   alertCount,
   theme,
   onNavigate,
   onToggleTheme,
+  onAccountSettings,
   onSignOut,
 }: DashboardNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const userLabel = email.split('@')[0].replace(/[._-]+/g, ' ');
+  const userLabel = userName?.trim() || email.split('@')[0].replace(/[._-]+/g, ' ');
   const initials = userLabel
     .split(/\s+/)
     .filter(Boolean)
@@ -84,16 +90,16 @@ export function DashboardNavbar({
           <div className="flex shrink-0 items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#20A890]/25 bg-[#20A890]/[.07] px-2 py-1.5 text-[11px] font-medium text-[#8BE4D1] sm:hidden">
               <span className="size-1.5 rounded-full bg-[#20A890]" aria-hidden="true" />
-              DEMO
+              {isAuthenticated ? 'ACCOUNT' : 'DEMO'}
             </span>
             <span className="hidden items-center gap-1.5 rounded-full border border-[#20A890]/25 bg-[#20A890]/[.07] px-2.5 py-1.5 text-[11px] font-medium text-[#8BE4D1] sm:inline-flex">
               <span className="size-1.5 rounded-full bg-[#20A890]" aria-hidden="true" />
-              Demo Access
+              {isAuthenticated ? 'Personal Workspace' : 'Demo Access'}
             </span>
             <button
               type="button"
               onClick={() => handleNavigate('vault')}
-              aria-label={`Open My Vault${alertCount ? `, ${alertCount} medium- or high-risk reports` : ''}`}
+              aria-label={`Open Security Vault${alertCount ? `, ${alertCount} medium- or high-risk reports` : ''}`}
               className="relative flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[.04] text-white/70 transition-colors hover:border-white/20 hover:bg-white/[.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFE65A]"
             >
               <Bell className="size-[18px]" aria-hidden="true" />
@@ -134,7 +140,7 @@ export function DashboardNavbar({
                   <div className="px-2 py-2">
                     <DropdownMenuLabel className="p-0">
                       <p className="text-xs font-semibold uppercase tracking-[.1em] text-[#20A890]">
-                        Demo Profile
+                        {isAuthenticated ? 'Account Profile' : 'Demo Profile'}
                       </p>
                       <p className="mt-1 truncate text-sm font-semibold text-[#142D4E]">{userLabel}</p>
                       <p className="mt-1 truncate text-sm font-medium text-[#142D4E]">{email}</p>
@@ -143,8 +149,21 @@ export function DashboardNavbar({
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator className="bg-[#E9E7DC]" />
                 <div className="px-2 py-2 text-xs leading-5 text-[#718096]">
-                  Session data stays in this tab. Passwords are never stored.
+                  {isAuthenticated
+                    ? 'Your account workspace is protected by your authenticated session.'
+                    : 'Session data stays in this tab. Passwords are never stored.'}
                 </div>
+                {isAuthenticated && (
+                  <>
+                    <DropdownMenuSeparator className="bg-[#E9E7DC]" />
+                    <DropdownMenuItem
+                      onClick={onAccountSettings}
+                      className="cursor-pointer rounded-lg px-2 py-2 text-sm font-medium text-[#142D4E] focus:bg-[#20A890]/[.06]"
+                    >
+                      Account Settings
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuSeparator className="bg-[#E9E7DC]" />
                 <DropdownMenuItem
                   onClick={onSignOut}
@@ -186,7 +205,9 @@ export function DashboardNavbar({
                 {activeAnchor === id && <span className="size-1.5 rounded-full bg-[#FF7100]" />}
               </button>
             ))}
-            <p className="px-3 pb-2 pt-1 text-xs text-[#8BE4D1] sm:hidden">Demo Access</p>
+            <p className="px-3 pb-2 pt-1 text-xs text-[#8BE4D1] sm:hidden">
+              {isAuthenticated ? 'Authenticated account' : 'Demo Access'}
+            </p>
           </nav>
         )}
       </div>

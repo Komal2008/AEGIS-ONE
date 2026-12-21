@@ -11,7 +11,7 @@ interface ReportModalProps {
   report: ThreatReport | null;
   onClose: () => void;
   onScanAgain: (report: ThreatReport) => void;
-  onSaveReport: (report: ThreatReport) => void;
+  onSaveReport?: (report: ThreatReport) => void;
 }
 
 export function ReportModal({ report, onClose, onScanAgain, onSaveReport }: ReportModalProps) {

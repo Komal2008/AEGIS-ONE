@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -23,14 +23,19 @@ import {
   DashboardShieldVisual,
   ScanActivityChart,
   ScannerIconVisual,
-  ThreatRelationshipGraph,
   type ScannerTone,
 } from '@/src/components/dashboard/DashboardVisuals';
+import { ThreatRelationshipGraph } from '@/src/components/dashboard/ThreatRelationshipGraph';
 import { ReportModal } from '@/src/components/reports/ReportModal';
 import { RiskBadge } from '@/src/components/ui/RiskBadge';
+import { SecurityVault } from '@/src/components/dashboard/SecurityVault';
 import { CallAnalyzer } from '@/src/components/scanners/CallAnalyzer';
 import { MessageScanner } from '@/src/components/scanners/MessageScanner';
 import { UrlScanner } from '@/src/components/scanners/UrlScanner';
+import type {
+  SecurityVaultReport,
+  WorkspaceSummary,
+} from '@/src/services/authService';
 import { makeHistorySafeReport } from '@/src/services/threatAnalysisService';
 import type { SavedReportStatus, SavedThreatReport, DashboardAnchor } from '@/src/types/dashboard';
 import type { AnalysisMode, ScanCategory, ThreatReport } from '@/src/types/security';
@@ -65,6 +70,9 @@ interface DashboardPageProps {
   onAnalyze: (category: ScanCategory, input: string) => Promise<ThreatReport>;
   onAnalyzeCall: (input: string) => Promise<ThreatReport>;
   onSwitchToDemo: () => void;
+  account?: WorkspaceSummary;
+  onOpenAccountSettings?: () => void;
+  onAuthenticatedScanComplete?: (report: ThreatReport) => void | Promise<void>;
 }
 
 const tools: {
@@ -128,6 +136,36 @@ function getRecommendations(scans: ThreatReport[]) {
   ).slice(0, 6);
 }
 
+function toGuestGraphReports(reports: SavedThreatReport[]): SecurityVaultReport[] {
+  const scanTypeByCategory: Record<ScanCategory, SecurityVaultReport['scanType']> = {
+    message: 'MESSAGE',
+    url: 'URL',
+    call: 'CALL',
+  };
+  const severityMap = {
+    low: 'LOW',
+    medium: 'MEDIUM',
+    high: 'HIGH',
+  } as const;
+
+  return reports.map((report) => ({
+    id: report.id,
+    scanType: scanTypeByCategory[report.category],
+    riskLevel: report.riskLevel === 'SAFE' ? 'LOW' : report.riskLevel,
+    status: report.status === 'FAILED' ? 'FAILED' : 'COMPLETED',
+    createdAt: report.timestamp,
+    explanation: report.explanation || report.summary,
+    findings: report.detectedIndicators.map((indicator) => ({
+      indicator: indicator.label,
+      evidence: indicator.detail,
+      severity: severityMap[indicator.severity],
+      ...(indicator.source ? { source: indicator.source } : {}),
+    })),
+    recommendations: report.recommendedActions,
+    threatIndicators: [],
+  }));
+}
+
 function formatStatus(status: SavedReportStatus): string {
   if (status === 'reviewed') return 'Reviewed';
   if (status === 'resolved') return 'Resolved';
@@ -148,6 +186,9 @@ export function DashboardPage({
   onAnalyze,
   onAnalyzeCall,
   onSwitchToDemo,
+  account,
+  onOpenAccountSettings,
+  onAuthenticatedScanComplete,
 }: DashboardPageProps) {
   const [activeAnchor, setActiveAnchor] = useState<DashboardAnchor>('overview');
   const [activeScanner, setActiveScanner] = useState<ActiveScanner>(null);
@@ -156,17 +197,34 @@ export function DashboardPage({
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [theme, setTheme] = useState<DashboardTheme>(readDashboardTheme);
+  const [accountRelatedReportCount, setAccountRelatedReportCount] = useState<number | null>(null);
+  const [accountGraphData, setAccountGraphData] = useState<{
+    reports: SecurityVaultReport[] | null;
+    error: string | null;
+  }>({ reports: null, error: null });
 
   const relationships = useMemo(() => getHostnameGroups(savedReports), [savedReports]);
+  const guestGraphReports = useMemo(
+    () => toGuestGraphReports(savedReports),
+    [savedReports],
+  );
+  const handleGraphDataChange = useCallback(
+    (reports: SecurityVaultReport[] | null, error: string | null) => {
+      setAccountGraphData({ reports, error });
+    },
+    [],
+  );
   const recommendations = useMemo(() => getRecommendations(scans), [scans]);
   const connectedIncidentCount = useMemo(
     () => new Set(relationships.flatMap(({ reports }) => reports.map((report) => report.id))).size,
     [relationships],
   );
-  const highRiskCount = scans.filter((report) => report.riskLevel === 'HIGH').length;
-  const alertCount = scans.filter(
-    (report) => report.riskLevel === 'HIGH' || report.riskLevel === 'MEDIUM',
-  ).length;
+  const highRiskCount = account?.stats.highRiskScans ??
+    scans.filter((report) => report.riskLevel === 'HIGH').length;
+  const mediumRiskCount = account?.stats.mediumRiskScans ??
+    scans.filter((report) => report.riskLevel === 'MEDIUM').length;
+  const totalScanCount = account?.stats.totalScans ?? scans.length;
+  const alertCount = highRiskCount + mediumRiskCount;
 
   const filteredSavedReports = useMemo(() => {
     const cutoff = dateFilter === 'all'
@@ -266,6 +324,22 @@ export function DashboardPage({
     return stored;
   };
 
+  const handleScanComplete = (report: ThreatReport) => {
+    if (!account) {
+      recordScan(report);
+      return;
+    }
+
+    if (report.persistenceStatus === 'saved') {
+      setActionMessage('Scan report saved to your personal security history.');
+      void onAuthenticatedScanComplete?.(report);
+    } else if (report.persistenceStatus === 'failed') {
+      setActionMessage('The analysis is available, but this report could not be saved.');
+    } else if (report.persistenceStatus === 'guest') {
+      setActionMessage('This scan was not saved. Please refresh your account session and try again.');
+    }
+  };
+
   const handleDeleteReport = (id: string) => {
     if (onDeleteReport(id)) {
       if (selectedReport?.id === id) setSelectedReport(null);
@@ -274,22 +348,25 @@ export function DashboardPage({
   };
 
   const scannerTitle = tools.find((tool) => tool.category === activeScanner)?.title;
-  const displayName = email
+  const displayName = account?.user.name || (email
     .split('@')[0]
     .split(/[._-]+/)
     .filter(Boolean)
     .map((part) => `${part.charAt(0).toLocaleUpperCase()}${part.slice(1)}`)
-    .join(' ') || 'there';
+    .join(' ') || 'there');
 
   return (
     <div className={`aegis-dashboard min-h-screen overflow-x-clip text-white ${theme === 'light' ? 'dashboard-light' : 'dashboard-dark'}`}>
       <DashboardNavbar
         email={email}
+        userName={account?.user.name}
+        isAuthenticated={Boolean(account)}
         activeAnchor={activeAnchor}
         alertCount={alertCount}
         theme={theme}
         onNavigate={navigateTo}
         onToggleTheme={toggleTheme}
+        onAccountSettings={onOpenAccountSettings}
         onSignOut={onSignOut}
       />
 
@@ -307,7 +384,9 @@ export function DashboardPage({
               </h1>
               <p className="mt-2 break-words text-sm text-white/70">{email}</p>
               <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">
-                Review your scans, saved reports, and security insights.
+                {account
+                  ? 'Review security reports associated with your authenticated account.'
+                  : 'Review your scans, saved reports, and security insights.'}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <button
@@ -328,9 +407,23 @@ export function DashboardPage({
             </div>
             <div className="dashboard-hero-visual relative min-h-[164px] min-w-0">
               <DashboardShieldVisual className="pointer-events-none absolute -right-2 top-1/2 z-0 h-[190px] w-[230px] -translate-y-1/2 opacity-70 sm:opacity-80" />
-              <div className="relative z-10">
-                <ScanActivityChart reports={scans} />
-              </div>
+              {account ? (
+                <div className="relative z-10 ml-auto max-w-[390px] border-t border-white/10 pt-4 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
+                  <p className="font-heading text-[11px] font-semibold tracking-[.1em] text-white/65">
+                    ACCOUNT ACTIVITY
+                  </p>
+                  <p className="mt-3 font-heading text-3xl font-semibold tabular-nums text-[#FFE989]">
+                    {account.stats.totalScans} {account.stats.totalScans === 1 ? 'report' : 'reports'}
+                  </p>
+                  <p className="mt-2 max-w-xs text-sm leading-6 text-white/65">
+                    Stored for this account. Your reports and evidence-based relationships are available in the Security Vault below.
+                  </p>
+                </div>
+              ) : (
+                <div className="relative z-10">
+                  <ScanActivityChart reports={scans} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -341,15 +434,19 @@ export function DashboardPage({
                   Security Overview
                 </h2>
               </div>
-              <p className="text-xs text-white/60">Based on scans and reports saved in this session.</p>
+              <p className="text-xs text-white/60">
+                {account
+                  ? 'Counts reflect reports stored for your account.'
+                  : 'Based on scans and reports saved in this session.'}
+              </p>
             </div>
             <div className="relative mt-5 grid grid-cols-2 gap-y-4 lg:grid-cols-4 lg:gap-y-0">
               <span className="absolute left-[12.5%] right-[12.5%] top-[5px] hidden h-px bg-white/[.14] lg:block" aria-hidden="true" />
               {[
-                { label: 'Total scans', value: scans.length, Icon: ScanLine, accent: 'border-[#FFE65A]/20 bg-[#FFE65A]/[.08] text-[#FFE989]' },
+                { label: 'Total scans', value: totalScanCount, Icon: ScanLine, accent: 'border-[#FFE65A]/20 bg-[#FFE65A]/[.08] text-[#FFE989]' },
                 { label: 'High-risk findings', value: highRiskCount, Icon: ShieldAlert, accent: 'border-[#FF7100]/20 bg-[#FF7100]/[.08] text-[#FF9A4A]' },
-                { label: 'Saved reports', value: savedReports.length, Icon: FileText, accent: 'border-[#20A890]/20 bg-[#20A890]/[.08] text-[#73DFCA]' },
-                { label: 'Connected incidents', value: connectedIncidentCount, Icon: GitCompareArrows, accent: 'border-[#FF9A4A]/20 bg-[#FF9A4A]/[.08] text-[#FFB276]' },
+                { label: 'Saved reports', value: account?.stats.totalScans ?? savedReports.length, Icon: FileText, accent: 'border-[#20A890]/20 bg-[#20A890]/[.08] text-[#73DFCA]' },
+                { label: account ? 'Related reports' : 'Connected incidents', value: account ? accountRelatedReportCount ?? '—' : connectedIncidentCount, Icon: GitCompareArrows, accent: 'border-[#FF9A4A]/20 bg-[#FF9A4A]/[.08] text-[#FFB276]' },
               ].map(({ label, value, Icon, accent }, index) => (
                 <div
                   key={label}
@@ -366,6 +463,15 @@ export function DashboardPage({
                   <p className="mt-1 font-heading text-3xl font-semibold leading-none text-white tabular-nums">
                     {value}
                   </p>
+                  {account && index > 1 && (
+                    <p className="mt-1 text-[10px] leading-4 text-white/45">
+                      {index === 2
+                        ? 'Persistent reports in your account'
+                        : accountRelatedReportCount === null
+                          ? 'Correlation data loads with your vault'
+                          : 'Reports with matched indicators'}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -421,13 +527,20 @@ export function DashboardPage({
                 Threat Relationship Mapping
               </h2>
               <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">
-                AEGIS connects saved incidents only when they share an exact URL hostname.
+                {account
+                  ? 'Explore account-owned scan reports and indicators in an interactive evidence graph.'
+                  : 'Explore reports saved in this guest session. Guest graph data is temporary and is not retained as a personal graph.'}
               </p>
               <p className="mt-3 max-w-sm text-sm leading-6 text-white/60">
-                A hostname match confirms a shared string, not a shared sender or attacker. Similar wording alone never creates a connection.
+                Exact domain, email, and phone matches are separated from possible finding-label similarities. Links never establish common attribution.
               </p>
             </div>
-            <ThreatRelationshipGraph reports={savedReports} relationships={relationships} />
+            <ThreatRelationshipGraph
+              reports={account ? accountGraphData.reports ?? [] : guestGraphReports}
+              authenticated={Boolean(account)}
+              loading={Boolean(account && !accountGraphData.reports && !accountGraphData.error)}
+              error={account ? accountGraphData.error : null}
+            />
           </div>
         </section>
 
@@ -449,7 +562,9 @@ export function DashboardPage({
               <div className="border-y border-white/[.12] py-5">
                 <p className="text-sm font-medium text-white/85">No recommendations yet</p>
                 <p className="mt-1 text-sm leading-6 text-white/60">
-                  Complete an analysis to see actions tied to its actual findings.
+                  {account
+                    ? 'No stored account reports currently include recommendations.'
+                    : 'Complete an analysis to see actions tied to its actual findings.'}
                 </p>
                 <button
                   type="button"
@@ -487,16 +602,18 @@ export function DashboardPage({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="font-heading text-[11px] font-semibold tracking-[.12em] text-[#73DFCA]">
-                05 / THREAT TIMELINE & VAULT
+                {account ? '05 / PERSONAL SECURITY VAULT' : '05 / THREAT TIMELINE & VAULT'}
               </p>
               <h2 className="mt-2 font-heading text-3xl font-semibold tracking-[-.025em] text-[#FFFDF5]">
-                Threat Timeline &amp; My Vault
+                {account ? 'Security Vault' : 'Threat Timeline & My Vault'}
               </h2>
               <p className="mt-2 text-sm leading-6 text-white/60">
-                Saved reports remain in this browser tab session only and are cleared when you sign out.
+                {account
+                  ? 'Review all reports saved to your authenticated account and inspect evidence-based links between indicators.'
+                  : 'Saved reports remain in this browser tab session only and are cleared when you sign out.'}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            {!account && <div className="flex flex-wrap gap-2">
               <label className="sr-only" htmlFor="vault-category-filter">Filter by scanner</label>
               <select
                 id="vault-category-filter"
@@ -520,10 +637,17 @@ export function DashboardPage({
                 <option value="7d">Last 7 days</option>
                 <option value="30d">Last 30 days</option>
               </select>
-            </div>
+            </div>}
           </div>
 
-          {savedReports.length === 0 ? (
+          {account ? (
+            <SecurityVault
+              refreshKey={account.stats.totalScans}
+              onViewReport={setSelectedReport}
+              onRelatedReportCountChange={setAccountRelatedReportCount}
+              onGraphDataChange={handleGraphDataChange}
+            />
+          ) : savedReports.length === 0 ? (
             <div className="mt-5 border-y border-dashed border-white/15 py-6">
               <p className="text-sm font-semibold text-white/75">Your Vault is empty</p>
               <p className="mt-1 text-sm leading-6 text-white/60">
@@ -617,7 +741,9 @@ export function DashboardPage({
         </section>
 
         <footer className="dashboard-footer border-t border-white/[.08] pt-5 text-center text-xs leading-5 text-white/55">
-          Demo Access is a browser-only session. Data is cleared when you sign out; passwords are never saved.
+          {account
+            ? 'Your identity and reports above come from your authenticated account. Scanner reports are saved only after server-side session verification.'
+            : 'Demo Access is a browser-only session. Data is cleared when you sign out; passwords are never saved.'}
         </footer>
       </main>
 
@@ -646,8 +772,8 @@ export function DashboardPage({
               mode={mode}
               onAnalyze={(input) => onAnalyze('message', input)}
               onSwitchToDemo={onSwitchToDemo}
-              onSaveReport={saveReport}
-              onScanComplete={recordScan}
+              onSaveReport={account ? undefined : saveReport}
+              onScanComplete={handleScanComplete}
             />
           )}
           {activeScanner === 'url' && (
@@ -656,8 +782,8 @@ export function DashboardPage({
               mode={mode}
               onAnalyze={(input) => onAnalyze('url', input)}
               onSwitchToDemo={onSwitchToDemo}
-              onSaveReport={saveReport}
-              onScanComplete={recordScan}
+              onSaveReport={account ? undefined : saveReport}
+              onScanComplete={handleScanComplete}
             />
           )}
           {activeScanner === 'call' && (
@@ -667,11 +793,11 @@ export function DashboardPage({
                 mode={mode}
                 onAnalyze={async (input) => {
                   const report = await onAnalyzeCall(input);
-                  recordScan(report);
+                  handleScanComplete(report);
                   return report;
                 }}
                 onSwitchToDemo={onSwitchToDemo}
-                onSaveReport={saveReport}
+                onSaveReport={account ? undefined : saveReport}
               />
             </div>
           )}
@@ -681,7 +807,7 @@ export function DashboardPage({
       <ReportModal
         report={selectedReport}
         onClose={() => setSelectedReport(null)}
-        onSaveReport={saveReport}
+        onSaveReport={account ? undefined : saveReport}
         onScanAgain={(report) => {
           setSelectedReport(null);
           setActiveScanner(report.category);
