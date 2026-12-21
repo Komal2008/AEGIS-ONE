@@ -393,7 +393,9 @@ The landing page introduces AEGIS ONE and its mission to make digital threat awa
 
 ### 02. 📊 User Dashboard — One Unified Security Workspace
 
-![AEGIS ONE Dashboard](docs/images/dashboard.png)
+<img width="947" height="422" alt="image" src="https://github.com/user-attachments/assets/29c434ee-d2e1-4a8c-ac35-3eef48784350" />
+
+
 
 The dashboard acts as the central workspace for accessing the platform's security capabilities.
 
@@ -409,7 +411,8 @@ The dashboard acts as the central workspace for accessing the platform's securit
 
 ### 03. 💬 Message & Email Scanner — Identify Suspicious Communication
 
-![AEGIS ONE Message Scanner](docs/images/message-scanner.png)
+<img width="872" height="397" alt="image" src="https://github.com/user-attachments/assets/bc350a26-59eb-4519-86d1-a4b45baaf4ec" />
+
 
 The Message & Email Scanner examines user-submitted content for potential phishing and social-engineering indicators.
 
@@ -425,7 +428,7 @@ The Message & Email Scanner examines user-submitted content for potential phishi
 
 ### 04. 🔗 URL & Link Inspector — Investigate Suspicious Links
 
-![AEGIS ONE URL Inspector](docs/images/url-scanner.png)
+<img width="893" height="380" alt="image" src="https://github.com/user-attachments/assets/c1293920-15d3-47af-a46d-a86cabde8f1d" />
 
 The URL & Link Inspector helps users examine submitted links and identify potential malicious indicators.
 
@@ -441,7 +444,8 @@ The URL & Link Inspector helps users examine submitted links and identify potent
 
 ### 05. 📞 Call Scam Analyzer — Understand Social-Engineering Tactics
 
-![AEGIS ONE Call Scam Analyzer](docs/images/call-analyzer.png)
+<img width="935" height="353" alt="image" src="https://github.com/user-attachments/assets/9dcd2e22-2972-4c53-a0f4-c72b48ec96bf" />
+
 
 The Call Scam Analyzer examines user-provided call transcripts to identify possible scam-related patterns.
 
@@ -459,7 +463,8 @@ The Call Scam Analyzer examines user-provided call transcripts to identify possi
 
 ### 06. 🔐 Security Vault — Keep Security Reports Organized
 
-![AEGIS ONE Security Vault](docs/images/security-vault.png)
+<img width="941" height="377" alt="image" src="https://github.com/user-attachments/assets/a664b6ce-f00f-4d6e-add2-41e63655a482" />
+
 
 The Security Vault provides a centralized place to save and revisit security-analysis reports.
 
@@ -475,7 +480,8 @@ The Security Vault provides a centralized place to save and revisit security-ana
 
 ### 07. 🧠 Threat Correlation — Connect the Bigger Picture
 
-![AEGIS ONE Threat Correlation](docs/images/threat-correlation.png)
+<img width="949" height="436" alt="image" src="https://github.com/user-attachments/assets/34695141-f35a-42e7-91e1-11cbbf286dfe" />
+
 
 Threat Correlation examines available indicators across saved reports to identify potential relationships.
 
