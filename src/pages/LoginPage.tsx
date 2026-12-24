@@ -307,8 +307,8 @@ export function LoginPage({
                     aria-invalid={Boolean(fieldErrors.email)}
                     aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
                     className={`${fieldClassName} pl-10`}
-                    placeholder="you@example.com"
-                  />
+                    placeholder="komalp@gmail.com"
+                    />
                 </div>
                 {fieldErrors.email && <p id="auth-email-error" className="mt-1 text-xs text-[#B42318]">{fieldErrors.email}</p>}
               </div>}
@@ -342,7 +342,7 @@ export function LoginPage({
                     aria-invalid={Boolean(fieldErrors.password)}
                     aria-describedby={fieldErrors.password ? 'auth-password-error' : undefined}
                     className={`${fieldClassName} px-10`}
-                    placeholder=                    {mode === 'register' || mode === 'reset-password'
+                    placeholder={mode === 'register' || mode === 'reset-password'
                       ? '10+ characters with mixed character types'
                       : 'Enter your password'}
                   />
